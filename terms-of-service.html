@@ -7,9 +7,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Answers to common questions about 1-on-1 online coaching with One Better Athletic: plans, training, nutrition, check-ins and payments.">
 <link rel="icon" type="image/png" href="assets/favicon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/fonts.css">
 <style>
 /* Layout: navy hero and footer, cream content bands, one column on phones, two or three on desktop. Single deliberate look (brand colours), not theme-switched. */
 :root {
@@ -504,6 +502,21 @@ section[id] { scroll-margin-top: 90px; }
   .faq-more .cta-row { grid-row: 1 / span 2; grid-column: 2; }
 }
 </style>
+<style>
+.legal .faq-cat p { margin: 0 0 12px; }
+.legal .faq-cat ul { margin: 0 0 12px; padding-left: 20px; }
+.legal .faq-cat li { margin-bottom: 8px; }
+.cancel-form { display: grid; gap: 14px; max-width: 560px; }
+.cancel-form label { font-weight: 600; font-size: 15px; display: grid; gap: 6px; }
+.cancel-form input, .cancel-form select, .cancel-form textarea { font: inherit; padding: 12px 14px; border: 1px solid #cfd4dc; border-radius: 10px; background: #fff; color: var(--ink); }
+.cancel-form textarea { min-height: 96px; }
+.cancel-form .hp { display: none; }
+.cancel-form button { justify-self: start; }
+.cancel-status { font-weight: 600; }
+.cancel-status.ok { color: #157347; }
+.cancel-status.err { color: #b42318; }
+.cancel-status:empty { display: none; }
+</style>
 </head>
 <body>
 
@@ -540,80 +553,118 @@ section[id] { scroll-margin-top: 90px; }
     <div class="wrap">
       <p class="eyebrow">Terms</p>
       <h1 class="faq-title">Terms of <em>service</em></h1>
-      <p class="lede">The terms for coaching with One Better Athletic. Last updated 14 December 2026.</p>
+      <p class="lede">The terms for coaching with One Better Athletic, wherever you live. Last updated 14 December 2026.</p>
     </div>
   </section>
 
   <section class="band band--paper">
-    <div class="wrap faq-cats">
+    <div class="wrap faq-cats legal">
     <section class="faq-cat">
-      <h2>About these terms</h2>
-      <p>One Better Athletic is an online coaching business run by Calum Gahan as a sole trader registered in Australia ("we", "us", "our"). By signing up to a coaching plan, you ("you", "client") agree to these terms. If you have a question, contact us through the <a href="index.html#contact">form on our website</a> or on Instagram at <a href="https://www.instagram.com/onebetterathletic/" target="_blank" rel="noopener">@onebetterathletic</a>.</p>
+      <h2>1. About these terms</h2>
+      <p>One Better Athletic is run by Calum Gahan, a sole trader registered in Australia ("we", "us", "our"). These terms are the agreement between us and you ("you", "client") when you buy a coaching plan. You accept them by ticking the box at checkout. Please also read our <a href="privacy-policy.html">Privacy Policy</a>. Questions? Use the <a href="index.html#contact">form on our website</a> or message <a href="https://www.instagram.com/onebetterathletic/" target="_blank" rel="noopener">@onebetterathletic</a> on Instagram.</p>
+      <p><b>Your local rights come first.</b> Nothing in these terms takes away rights you have under the consumer laws of the country you live in, such as the Australian Consumer Law, the consumer laws of the EU and UK, or US state laws. If anything here conflicts with those rights, those rights apply.</p>
     </section>
     <section class="faq-cat">
-      <h2>The service</h2>
-      <p>We provide online coaching: training programs, nutrition guidance and check-ins, as described for each plan on our <a href="index.html#coaching">website</a>. Everything is delivered online. Programs are written for you personally and are for your own use only. Please don't share, copy or resell them.</p>
+      <h2>2. Who can sign up</h2>
+      <p>You must be 18 or older. Someone aged 16 or 17 can only join with the written consent of a parent or guardian, who must also accept these terms.</p>
     </section>
     <section class="faq-cat">
-      <h2>Health and safety</h2>
+      <h2>3. The service</h2>
+      <p>We provide online coaching: training programs, nutrition guidance and check-ins, as described for each plan on our <a href="index.html#coaching">website</a> at the time you sign up. Everything is delivered online. Your plan and nutrition advice are general fitness and lifestyle guidance written for you. They are for your own personal use: please don't share, copy or resell them. We own the content we create, and you get a personal licence to use it.</p>
+      <p>Calum coaches every client himself, around his own playing schedule. Replies to messages and check-ins come within the times stated for your plan, usually within 2 working days.</p>
+    </section>
+    <section class="faq-cat">
+      <h2>4. Health and safety (please read)</h2>
       <ul>
-        <li>We are coaches, not doctors, physiotherapists or dietitians. Our coaching is not medical advice and does not diagnose or treat any condition.</li>
-        <li>Check with your doctor before starting a new training or nutrition program, especially if you have an injury, a medical condition, are pregnant or take medication. If you are coming back from injury, you must be cleared to train by a health professional first.</li>
-        <li>Tell us about any injury, illness or health change before and during your coaching.</li>
-        <li>Stop exercising and get medical help if you feel pain, dizziness or anything unusual.</li>
-        <li>You train at your own risk. You are responsible for using safe technique and equipment, and for training within your limits.</li>
+        <li>We are fitness coaches. We are not doctors, physiotherapists, dietitians or other medical professionals. Our coaching is not medical advice and does not diagnose, treat or prevent any illness or injury.</li>
+        <li>Before starting, check with your doctor that it is safe for you to train and change your diet, especially if you have an injury, a heart condition, high blood pressure, diabetes, an eating disorder or any other medical condition, are pregnant or have recently given birth, or take medication.</li>
+        <li>If you are coming back from an injury, you must be cleared to train by a qualified health professional first.</li>
+        <li>You must answer our onboarding questions honestly and tell us straight away about any injury, illness or health change during your coaching.</li>
+        <li>Stop exercising and get medical help if you feel pain, chest discomfort, dizziness, shortness of breath or anything unusual.</li>
+        <li>You are responsible for training safely: warming up, using correct technique, safe equipment and a safe place to train, and working within your limits.</li>
+      </ul>
+      <p>Exercise carries a risk of injury. You choose to follow the program, and you take on the normal risks of physical training. This does not limit our responsibility if we are negligent, or any rights you have under consumer law.</p>
+    </section>
+    <section class="faq-cat">
+      <h2>5. Results</h2>
+      <p>Results depend on your effort, consistency, sleep, nutrition, health, genetics and other things outside our control. We will always do our best for you, but we can't promise a particular result, such as a weight, a time or selection for a team.</p>
+    </section>
+    <section class="faq-cat">
+      <h2>6. Price, payment and automatic renewal</h2>
+      <ul>
+        <li>The price, currency and what is included are shown on our website and at checkout before you pay. Prices include any taxes we are required to charge.</li>
+        <li><b>Your plan renews automatically every month</b> until you cancel. Your first payment is taken when you sign up, and the same amount is taken on the same date each month after that, by Stripe, from the card or payment method you used.</li>
+        <li>If a payment fails, Stripe will retry it, and we may pause your coaching until it is paid.</li>
+        <li>Founding client discounts last for as long as your plan stays active without a break. If you cancel and rejoin later, the current price applies.</li>
+        <li>We may change our prices. We will tell you by email at least 30 days before a new price applies to you. If you don't want to pay the new price, you can cancel before it starts, even during your minimum term, and you won't be charged the new price.</li>
       </ul>
     </section>
     <section class="faq-cat">
-      <h2>Results</h2>
-      <p>Results depend on your effort, consistency, sleep, nutrition, genetics and other things outside our control. We will always do our best for you, but we can't guarantee a particular result.</p>
+      <h2>7. Minimum term</h2>
+      <p>Every coaching plan has a <b>3-month minimum term</b>. That means your first 3 monthly payments. A real coaching block takes about 3 months, and your program is built around that. After the minimum term, your plan continues month to month until you cancel.</p>
     </section>
-    <section class="faq-cat">
-      <h2>Payment and minimum term</h2>
+    <section class="faq-cat" id="cancel">
+      <h2>8. How to cancel</h2>
       <ul>
-        <li>All coaching plans have a <b>3-month minimum term</b>, paid monthly in advance.</li>
-        <li>Payments are taken automatically each month through Stripe, in the currency you choose at checkout (AUD, EUR or USD).</li>
-        <li>After the first 3 months, your plan continues month to month until you cancel.</li>
-        <li>If a payment fails, we may pause your coaching until it is paid.</li>
-        <li>Founding client discounts stay in place for as long as your plan stays active without a break. If you cancel and rejoin later, current prices apply.</li>
-        <li>We may change our prices. We will give you at least 30 days' notice before a new price applies to you.</li>
+        <li>You can cancel online at any time using our <a href="cancel.html"><b>Cancel my plan</b></a> page, or by messaging us. You don't need to give a reason.</li>
+        <li>If you cancel during your first 3 months, your cancellation is accepted straight away and takes effect at the end of your minimum term. Your remaining minimum-term payments are still due, and your coaching continues until then.</li>
+        <li>If you cancel after your minimum term, it takes effect at the end of the month you have already paid for. No further payments are taken.</li>
+        <li>We will confirm your cancellation by email within 2 working days, with the date your plan ends.</li>
       </ul>
     </section>
     <section class="faq-cat">
-      <h2>Cancelling</h2>
-      <p>You can cancel at any time after your 3-month minimum term, effective at the end of your current paid month. Your coaching continues until then. To cancel, use the billing link in your payment receipts or contact us.</p>
+      <h2>9. 14-day cooling-off period (EU, UK and other consumers with this right)</h2>
+      <p>If you live in the European Union, the United Kingdom, or another country that gives consumers a right to cancel online purchases, you can withdraw from your contract within 14 days of signing up, without giving a reason.</p>
+      <p>At checkout, you ask us to start your coaching straight away, during the 14 days. If you then withdraw within the 14 days, we will refund what you paid, minus a fair amount for the coaching we provided up to the day you told us (worked out day by day from your monthly price). We refund you within 14 days, to the payment method you used.</p>
+      <p>To withdraw, use the <a href="cancel.html">Cancel my plan</a> page or send us a clear statement, for example: <i>"I withdraw from my contract for One Better Athletic coaching, signed up on [date]. Name: [your name]. Email: [your email]."</i></p>
     </section>
     <section class="faq-cat">
-      <h2>Refunds</h2>
-      <p>Because each program is written for you and coaching starts straight away, payments are not refundable for change of mind or for unused time in a paid month. This does not limit your rights under the Australian Consumer Law or any other consumer law that applies to you. If something has gone wrong with your coaching, contact us and we will work to fix it.</p>
+      <h2>10. Refunds and your consumer guarantees</h2>
+      <p>Because your program is written for you and coaching starts straight away, we don't give refunds for change of mind or unused days, except during the cooling-off period in section 9 or where the law says so.</p>
+      <p><b>Australian clients:</b> our services come with guarantees that cannot be excluded under the Australian Consumer Law. For major failures with the service, you are entitled to cancel your service contract with us and to a refund for the unused portion, or to compensation for its reduced value. You are also entitled to be compensated for any other reasonably foreseeable loss or damage. If the failure does not amount to a major failure, you are entitled to have problems with the service rectified in a reasonable time and, if this is not done, to cancel your contract and obtain a refund for the unused portion of the contract.</p>
+      <p><b>Everyone else:</b> you keep any rights to a remedy that your local consumer law gives you. If something has gone wrong with your coaching, contact us and we will work to fix it quickly.</p>
     </section>
     <section class="faq-cat">
-      <h2>Your responsibilities</h2>
+      <h2>11. Pausing</h2>
+      <p>If you are injured, ill or have a major life event, contact us. We may agree to pause your plan. A pause only applies once we confirm it in writing.</p>
+    </section>
+    <section class="faq-cat">
+      <h2>12. Your responsibilities</h2>
       <ul>
-        <li>Give us accurate and honest information, including about your health.</li>
+        <li>Give us accurate, honest and complete information, including about your health.</li>
         <li>Complete your check-ins so we can adjust your program.</li>
-        <li>Be respectful in your messages. We may end coaching if a client is abusive.</li>
+        <li>Be respectful in your messages.</li>
       </ul>
     </section>
     <section class="faq-cat">
-      <h2>Our responsibility</h2>
-      <p>To the extent the law allows, we are not liable for any injury, loss or damage arising from your training or nutrition, or for any indirect loss. Where our liability can't be excluded, it is limited to the fees you paid us in the 3 months before the claim. Nothing in these terms excludes rights you have under consumer law that can't be excluded.</p>
+      <h2>13. Our liability</h2>
+      <ul>
+        <li>Nothing in these terms limits or excludes liability that the law does not allow us to limit or exclude, including your consumer guarantee rights and our liability for death or personal injury caused by our negligence, or for fraud.</li>
+        <li>Subject to that, we are not liable for loss or injury caused by you not following these terms or our instructions, not telling us about a health issue, or by events outside our reasonable control.</li>
+        <li>Subject to that, we are not liable for indirect or consequential loss, or loss of income, profits or opportunity.</li>
+      </ul>
     </section>
     <section class="faq-cat">
-      <h2>Ending coaching</h2>
-      <p>We may end your coaching if you break these terms, with a refund of any month you've paid for but not started.</p>
+      <h2>14. Ending coaching</h2>
+      <p>We may end your coaching if you seriously or repeatedly break these terms (for example, abuse, sharing your program, or not paying), or if we are no longer able to provide the service. If we do, we will refund any amount you have paid for coaching we won't provide, and you won't owe any further payments.</p>
     </section>
     <section class="faq-cat">
-      <h2>Privacy</h2>
-      <p>How we handle your information is explained in our <a href="privacy-policy.html">Privacy Policy</a>.</p>
+      <h2>15. Changes to these terms</h2>
+      <p>We may update these terms, for example when the law or our service changes. We will tell current clients about any important change at least 30 days before it applies to them. If you don't accept the change, you can cancel before it applies, and the minimum term won't apply to that cancellation.</p>
     </section>
     <section class="faq-cat">
-      <h2>Law and changes</h2>
-      <p>These terms are governed by the laws of the Northern Territory, Australia. We may update them; the date at the top shows when they last changed, and we will tell active clients about any important change.</p>
+      <h2>16. Complaints and disputes</h2>
+      <p>If you're unhappy, please contact us first, and we will reply within 7 days and try to sort it out fairly.</p>
+      <p>These terms are governed by the laws of the Northern Territory, Australia, and you can bring a claim in the courts there. But if you are a consumer, you also keep the protection of the mandatory consumer laws of the country where you live, and you can bring a claim in the courts of that country.</p>
+    </section>
+    <section class="faq-cat">
+      <h2>17. General</h2>
+      <p>If a court finds part of these terms invalid, the rest still applies. If we don't enforce a term straight away, we can still enforce it later. These terms, the plan details shown at checkout and our Privacy Policy are the whole agreement between us.</p>
     </section>
     </div>
   </section>
 </main>
+
 
 </main>
 
@@ -642,7 +693,7 @@ section[id] { scroll-margin-top: 90px; }
   </div>
   <div class="wrap foot-bottom-wrap">
     <div class="foot-bottom">
-      <span>© 2026 One Better Athletic</span>
+      <span>© 2026 One Better Athletic · <a href="terms-of-service.html">Terms</a> · <a href="privacy-policy.html">Privacy</a> · <a href="cancel.html">Cancel my plan</a></span>
       <a href="#top">Back to top ↑</a>
     </div>
   </div>

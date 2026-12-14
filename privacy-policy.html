@@ -7,9 +7,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Answers to common questions about 1-on-1 online coaching with One Better Athletic: plans, training, nutrition, check-ins and payments.">
 <link rel="icon" type="image/png" href="assets/favicon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/fonts.css">
 <style>
 /* Layout: navy hero and footer, cream content bands, one column on phones, two or three on desktop. Single deliberate look (brand colours), not theme-switched. */
 :root {
@@ -504,6 +502,21 @@ section[id] { scroll-margin-top: 90px; }
   .faq-more .cta-row { grid-row: 1 / span 2; grid-column: 2; }
 }
 </style>
+<style>
+.legal .faq-cat p { margin: 0 0 12px; }
+.legal .faq-cat ul { margin: 0 0 12px; padding-left: 20px; }
+.legal .faq-cat li { margin-bottom: 8px; }
+.cancel-form { display: grid; gap: 14px; max-width: 560px; }
+.cancel-form label { font-weight: 600; font-size: 15px; display: grid; gap: 6px; }
+.cancel-form input, .cancel-form select, .cancel-form textarea { font: inherit; padding: 12px 14px; border: 1px solid #cfd4dc; border-radius: 10px; background: #fff; color: var(--ink); }
+.cancel-form textarea { min-height: 96px; }
+.cancel-form .hp { display: none; }
+.cancel-form button { justify-self: start; }
+.cancel-status { font-weight: 600; }
+.cancel-status.ok { color: #157347; }
+.cancel-status.err { color: #b42318; }
+.cancel-status:empty { display: none; }
+</style>
 </head>
 <body>
 
@@ -540,75 +553,112 @@ section[id] { scroll-margin-top: 90px; }
     <div class="wrap">
       <p class="eyebrow">Privacy</p>
       <h1 class="faq-title">Privacy <em>policy</em></h1>
-      <p class="lede">How One Better Athletic collects, uses and looks after your personal information. Last updated 14 December 2026.</p>
+      <p class="lede">How One Better Athletic collects, uses and protects your personal information, wherever you live. Last updated 14 December 2026.</p>
     </div>
   </section>
 
   <section class="band band--paper">
-    <div class="wrap faq-cats">
+    <div class="wrap faq-cats legal">
     <section class="faq-cat">
-      <h2>Who we are</h2>
-      <p>One Better Athletic is an online coaching business run by Calum Gahan as a sole trader registered in Australia. In this policy, "we", "us" and "our" mean One Better Athletic. If you have a question about your information, contact us through the <a href="index.html#contact">form on our website</a> or on Instagram at <a href="https://www.instagram.com/onebetterathletic/" target="_blank" rel="noopener">@onebetterathletic</a>.</p>
+      <h2>1. Who we are</h2>
+      <p>One Better Athletic is an online coaching business run by Calum Gahan, a sole trader registered in Australia (ABN holder) who lives and works in France. In this policy, "we", "us" and "our" mean Calum Gahan trading as One Better Athletic. We are the "controller" of your personal information, which means we decide how it is used.</p>
+      <p>Contact us about privacy through the <a href="index.html#contact">form on our website</a> or on Instagram at <a href="https://www.instagram.com/onebetterathletic/" target="_blank" rel="noopener">@onebetterathletic</a>.</p>
+      <p>This policy is written to meet the Australian Privacy Act 1988 and Australian Privacy Principles, the EU and UK General Data Protection Regulation (GDPR), and US state privacy laws including California's. Wherever you live, you get the protections described here, plus any extra rights your local law gives you.</p>
     </section>
     <section class="faq-cat">
-      <h2>What we collect</h2>
+      <h2>2. What we collect</h2>
       <ul>
-        <li><b>When you get in touch:</b> your name, email address, phone number (if you give it), country code and your message.</li>
-        <li><b>When you become a client:</b> information you share so we can coach you, such as your age, height, weight, training history, goals, schedule, food preferences, check-in answers, progress photos and any injuries or health information you choose to tell us.</li>
-        <li><b>When you pay:</b> your name, email, billing details and payment history. Card details are entered on Stripe's secure checkout and are handled by Stripe. We never see or store your full card number.</li>
-        <li><b>When you message us:</b> anything you send us on Instagram, WhatsApp or email.</li>
+        <li><b>Enquiries:</b> your name, email address, phone number and country code (if you give them) and your message, when you use our website form or message us.</li>
+        <li><b>Coaching information:</b> what you share so we can coach you, such as your age, height, weight, body measurements, training history, goals, schedule, sport, food preferences, check-in answers and progress photos.</li>
+        <li><b>Health information:</b> injuries, medical conditions, medication, pregnancy, sleep and similar details you choose to tell us. This is "sensitive" information under the law, and we treat it with extra care (see section 5).</li>
+        <li><b>Payment information:</b> your name, email, billing country and payment history. You enter card details on Stripe's secure checkout. Stripe processes them, and we never see or store your full card number.</li>
+        <li><b>Messages:</b> anything you send us by Instagram, WhatsApp, email or our website.</li>
+        <li><b>Website:</b> our website does not use analytics, advertising or tracking cookies. It stores one setting in your browser (your preferred currency) so prices show in the currency you picked. Our web host, Cloudflare, processes your IP address to deliver the site and protect it from attacks.</li>
+      </ul>
+      <p>We collect this information directly from you. You don't have to give us any of it, but without the information we need (such as your goals, schedule and relevant health details) we can't coach you safely.</p>
+    </section>
+    <section class="faq-cat">
+      <h2>3. Why we use it, and our legal reasons</h2>
+      <ul>
+        <li><b>To reply to your enquiry</b> and see if coaching is a good fit. Legal basis: steps you ask for before a contract, and our legitimate interest in answering you.</li>
+        <li><b>To coach you:</b> write and update your program and nutrition plan, run check-ins and support you. Legal basis: to perform our contract with you.</li>
+        <li><b>To use your health information</b> to make your coaching safe and suitable. Legal basis: your explicit consent.</li>
+        <li><b>To take payments</b>, manage your plan and send receipts. Legal basis: to perform our contract.</li>
+        <li><b>To keep business, tax and accounting records.</b> Legal basis: legal obligation.</li>
+        <li><b>To send you news or offers by email</b>, only if you have asked for them. Legal basis: consent. Every email has an unsubscribe link.</li>
+        <li><b>To protect our business</b>, for example to prevent fraud or deal with a complaint or legal claim. Legal basis: legitimate interests.</li>
+      </ul>
+      <p>We don't sell or rent your personal information, and we don't "share" it for targeted advertising. We don't use it for any purpose unrelated to your coaching without telling you first.</p>
+    </section>
+    <section class="faq-cat">
+      <h2>4. AI tools</h2>
+      <p>We use AI tools (such as Claude by Anthropic) to help draft programs, meal plans and summaries of check-ins. Calum personally reviews and approves everything you receive. We don't use AI or any automated system to make decisions about you that have legal or similarly significant effects.</p>
+    </section>
+    <section class="faq-cat">
+      <h2>5. Health information</h2>
+      <p>We only collect health information with your explicit consent, which you give when you send it to us for your coaching. We only use it to coach you safely, Calum is the only person who can access it, and we never use it for marketing. You can withdraw your consent at any time by telling us. That won't affect anything we did before, but we may then be unable to keep coaching you safely.</p>
+    </section>
+    <section class="faq-cat">
+      <h2>6. Who we share it with</h2>
+      <p>We only share your information with the service providers we use to run the business, and only what they need. They are bound to protect it and to use it only to provide their service to us:</p>
+      <ul>
+        <li><b>Stripe</b>: payments and subscriptions.</li>
+        <li><b>Google</b> (Gmail, Drive, Sheets, Forms): email, programs, check-ins and records.</li>
+        <li><b>Meta</b> (Instagram, WhatsApp): when you message us there.</li>
+        <li><b>Web3Forms</b>: delivers messages from our website forms to our email.</li>
+        <li><b>Cloudflare</b>: hosts our website.</li>
+        <li><b>Anthropic</b>: AI assistance, as described in section 4.</li>
+        <li><b>Professional advisers</b> such as an accountant or lawyer, when needed.</li>
+      </ul>
+      <p>We may also disclose information if the law requires it, or to protect someone's life or safety.</p>
+    </section>
+    <section class="faq-cat">
+      <h2>7. International transfers</h2>
+      <p>We work from France, and our service providers store data in several countries, mainly the United States, the European Union, the United Kingdom and Australia. When personal information from the EU, UK or Switzerland goes to a country without an "adequacy" decision, we rely on safeguards the law recognises, such as the EU–US Data Privacy Framework or the European Commission's standard contractual clauses used by our providers. Under Australian law, we take reasonable steps to make sure overseas recipients handle your information consistently with the Australian Privacy Principles.</p>
+    </section>
+    <section class="faq-cat">
+      <h2>8. How long we keep it</h2>
+      <ul>
+        <li><b>Enquiries</b> from people who don't become clients: up to 12 months.</li>
+        <li><b>Health information and progress photos:</b> deleted within 12 months after your coaching ends, unless you ask us to keep them (for example, because you plan to come back).</li>
+        <li><b>Other coaching records:</b> up to 2 years after your coaching ends, so we can deal with any questions or claims.</li>
+        <li><b>Payment and tax records:</b> as long as tax and accounting laws require, which can be up to 10 years.</li>
       </ul>
     </section>
     <section class="faq-cat">
-      <h2>How we use it</h2>
+      <h2>9. Keeping it safe</h2>
+      <p>We use reputable providers, strong unique passwords and two-step sign-in, and we limit access to the person coaching you. No system is perfectly secure. If a data breach is likely to cause you serious harm, we will tell you, and the relevant regulator, as the law requires.</p>
+    </section>
+    <section class="faq-cat">
+      <h2>10. Your rights</h2>
+      <p>Wherever you live, you can ask us to:</p>
       <ul>
-        <li>To reply to your enquiry and see if coaching is a good fit.</li>
-        <li>To write your program and nutrition plan, run check-ins and support you.</li>
-        <li>To take payments, manage your plan and send receipts.</li>
-        <li>To keep business and tax records, as the law requires.</li>
+        <li>tell you what personal information we hold about you and give you a copy;</li>
+        <li>correct information that is wrong or incomplete;</li>
+        <li>delete your information (unless we must keep it by law);</li>
+        <li>stop sending you marketing;</li>
+        <li>withdraw a consent you gave us.</li>
       </ul>
-      <p>We do not sell your information, and we do not use it for anything unrelated to your coaching. We will only send you marketing emails if you have asked to receive them, and you can unsubscribe at any time.</p>
+      <p>If you are in the EU, UK or a similar country, you can also ask us to restrict or object to how we use your information, and to give you your information in a portable format.</p>
+      <p>If you are a California resident, you have the right to know, delete and correct your personal information, to opt out of its sale or sharing (we don't sell or share it), to limit the use of sensitive information (we only use it to provide our service), and not to be treated differently for using these rights.</p>
+      <p>To make a request, contact us through the <a href="index.html#contact">website form</a> or <a href="https://www.instagram.com/onebetterathletic/" target="_blank" rel="noopener">Instagram</a>. We may need to confirm your identity. We will reply within one month, and it is free.</p>
     </section>
     <section class="faq-cat">
-      <h2>Health information</h2>
-      <p>Some of what you share, such as injuries, medical conditions or body measurements, is sensitive. We only collect it with your consent, only use it to make your coaching safe and suitable, and keep it private. You can choose not to share it, but we may then be unable to tailor your program fully.</p>
+      <h2>11. Complaints</h2>
+      <p>Please contact us first and we will try to fix it. You can also complain to a privacy regulator: in Australia, the Office of the Australian Information Commissioner (<a href="https://www.oaic.gov.au" target="_blank" rel="noopener">oaic.gov.au</a>); in France, the CNIL (<a href="https://www.cnil.fr" target="_blank" rel="noopener">cnil.fr</a>); or the data protection authority where you live or work.</p>
     </section>
     <section class="faq-cat">
-      <h2>Who we share it with</h2>
-      <p>We only share your information with the services we use to run the business, and only as much as they need:</p>
-      <ul>
-        <li><b>Stripe</b>, to process payments and subscriptions.</li>
-        <li><b>Web3Forms</b>, which delivers messages from our website form to our email.</li>
-        <li><b>Google</b> (Gmail and Google Drive), where we keep emails, programs and records.</li>
-        <li><b>Meta</b> (Instagram and WhatsApp), when you message us there.</li>
-        <li><b>Cloudflare</b>, which hosts our website.</li>
-      </ul>
-      <p>We may also share information if the law requires it. Some of these services store data outside your country, including in the United States and Europe. We only use well-known services that protect personal information.</p>
+      <h2>12. Children</h2>
+      <p>Our coaching is for adults. We don't knowingly collect information from anyone under 18 without the consent of their parent or guardian.</p>
     </section>
     <section class="faq-cat">
-      <h2>How long we keep it</h2>
-      <p>We keep enquiry messages for up to 12 months if you don't become a client. We keep client and payment records while you are coaching with us and for as long as tax law requires afterwards (usually 5 years). After that we delete it.</p>
-    </section>
-    <section class="faq-cat">
-      <h2>Cookies</h2>
-      <p>Our website does not use advertising or tracking cookies. Stripe's checkout uses its own cookies to process payments securely and prevent fraud.</p>
-    </section>
-    <section class="faq-cat">
-      <h2>Your rights</h2>
-      <p>You can ask us to show you the information we hold about you, correct it, delete it, or stop using it for marketing. If you live in the European Union or the United Kingdom, you also have the rights given by the GDPR, including the right to receive your data in a portable format and to complain to your local data protection authority. In Australia you can complain to the Office of the Australian Information Commissioner (oaic.gov.au).</p>
-      <p>To make a request, contact us through the <a href="index.html#contact">website form</a> or <a href="https://www.instagram.com/onebetterathletic/" target="_blank" rel="noopener">Instagram</a>. We will reply within 30 days.</p>
-    </section>
-    <section class="faq-cat">
-      <h2>Keeping it safe</h2>
-      <p>We use secure, password-protected accounts with two-step sign-in where available, and we limit access to your information to the person coaching you.</p>
-    </section>
-    <section class="faq-cat">
-      <h2>Changes</h2>
-      <p>We may update this policy. The date at the top shows when it last changed.</p>
+      <h2>13. Changes</h2>
+      <p>We may update this policy. The date at the top shows when it last changed, and we will tell current clients about any important change.</p>
     </section>
     </div>
   </section>
 </main>
+
 
 </main>
 
@@ -637,7 +687,7 @@ section[id] { scroll-margin-top: 90px; }
   </div>
   <div class="wrap foot-bottom-wrap">
     <div class="foot-bottom">
-      <span>© 2026 One Better Athletic</span>
+      <span>© 2026 One Better Athletic · <a href="terms-of-service.html">Terms</a> · <a href="privacy-policy.html">Privacy</a> · <a href="cancel.html">Cancel my plan</a></span>
       <a href="#top">Back to top ↑</a>
     </div>
   </div>
