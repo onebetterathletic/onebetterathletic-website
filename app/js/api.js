@@ -1,0 +1,109 @@
+// Talks to the server (or the in-browser demo), keeps a copy on the phone so
+// nothing is lost when the gym has no signal, and sends saved changes when it returns.
+import { demoCall, demoUser } from './demo.js';
+import { today } from './util.js';
+
+const CACHE = 'oba:cache', OUTBOX = 'oba:outbox';
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked: the server copy still saves */ } };
+
+export const S = { demo: false, me: null, docs: [], locked: false, clients: [], templates: [], offline: false, pending: 0 };
+
+export class Fail extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+
+export async function call(method, path, body) {
+  if (S.demo) return demoCall(method, path, body);
+  let res;
+  try {
+    res = await fetch('/api' + path, { method, credentials: 'same-origin', cache: 'no-store',
+      headers: method === 'GET' ? {} : { 'content-type': 'application/json', 'x-oba': '1' },
+      body: method === 'GET' ? undefined : JSON.stringify(body || {}) });
+  } catch { throw new Fail(0, 'No connection right now.'); }
+  const isJson = (res.headers.get('content-type') || '').includes('json');
+  const data = isJson ? await res.json().catch(() => ({})) : null;
+  if (!isJson || data.error === 'not_set_up') throw new Fail(503, 'not_set_up');
+  if (!res.ok) throw new Fail(res.status, data.error || 'Something went wrong.');
+  return data;
+}
+
+/** Turns the password into a key on the device. The password itself is never sent. */
+export async function passwordKey(email, password) {
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('oba:' + email.trim().toLowerCase()), iterations: 600000 }, k, 256);
+  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Returns 'ok', 'login' or 'offline'. Switches to the demo when no database is connected. */
+export async function load() {
+  try {
+    apply(await call('GET', '/state'));
+    S.offline = false;
+    if (!S.demo && S.me.role === 'client') write(CACHE, { me: S.me, docs: S.docs, locked: S.locked });
+    flush();
+    return 'ok';
+  } catch (e) {
+    if (e.status === 503 && !S.demo) { S.demo = true; return load(); }
+    if (e.status === 401) { localStorage.removeItem(CACHE); return 'login'; }
+    const c = read(CACHE);
+    S.offline = true;
+    if (c) { apply(c); return 'ok'; }
+    return 'offline';
+  }
+}
+function apply(s) {
+  S.me = s.me; S.locked = !!s.locked;
+  S.docs = s.docs || []; S.clients = s.clients || []; S.templates = s.templates || [];
+  for (const p of outbox()) if (p.me === S.me.id) setLocal(S.docs, p.kind, p.id, p.data);
+}
+
+export function setLocal(docs, kind, id, data) {
+  const d = docs.find(x => x.kind === kind && x.id === id);
+  if (d) d.data = data; else docs.push({ kind, id, data });
+}
+export const getDoc = (kind, id = 'main', docs = S.docs) => docs.find(d => d.kind === kind && d.id === id)?.data;
+export const allDocs = (kind, docs = S.docs) => docs.filter(d => d.kind === kind);
+
+const outbox = () => S.demo ? [] : read(OUTBOX, []);
+
+/** Client saves: shown straight away, kept on the phone, sent when there's signal. */
+export function save(kind, id, data) {
+  setLocal(S.docs, kind, id, data);
+  if (S.demo) { demoCall('PUT', '/doc', { kind, id, data }).catch(console.error); return; }
+  write(CACHE, { me: S.me, docs: S.docs, locked: S.locked });
+  const q = outbox().filter(p => !(p.kind === kind && p.id === id));
+  q.push({ me: S.me.id, kind, id, data, n: Date.now() + Math.random() });
+  write(OUTBOX, q); S.pending = q.length;
+  clearTimeout(timer); timer = setTimeout(flush, 600);
+}
+let timer, busy = false;
+export async function flush() {
+  if (busy || S.demo || !S.me) return;
+  busy = true;
+  try {
+    let p;
+    while ((p = outbox().find(x => x.me === S.me.id))) {
+      try { await call('PUT', '/doc', { kind: p.kind, id: p.id, data: p.data }); }
+      catch (e) { if (!e.status || e.status >= 500 || e.status === 401 || e.status === 429) throw e; console.warn('Not saved:', p.kind, p.id, e.message); }
+      write(OUTBOX, outbox().filter(x => x.n !== p.n));
+    }
+    S.offline = false;
+  } catch { S.offline = true; clearTimeout(timer); timer = setTimeout(flush, 20000); }
+  busy = false;
+  S.pending = outbox().length;
+  dispatchEvent(new Event('oba:sync'));
+}
+addEventListener('online', flush);
+addEventListener('pagehide', flush);
+
+/** Coach saves go straight to the server so errors are seen. */
+export async function coachSave(client, kind, id, data) {
+  await call('PUT', '/doc', { client: client.user.id, kind, id, data });
+  setLocal(client.docs, kind, id, data);
+}
+export async function logout() {
+  await flush();
+  await call('POST', '/logout').catch(() => {});
+  [CACHE, OUTBOX, 'oba:active', 'oba:shop'].forEach(k => localStorage.removeItem(k));
+}
+export { demoUser, read, write, today };
