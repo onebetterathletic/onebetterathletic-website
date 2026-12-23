@@ -75,13 +75,13 @@ async function newInvite(db, userId, origin) {
   return `${origin}/app/#/join/${token}`;
 }
 
-// Slows down password guessing: a few tries per email and per network, per 15 minutes.
-async function throttle(db, keys, limit) {
-  const since = Date.now() - 15 * 60e3;
-  await db.prepare('DELETE FROM attempts WHERE at < ?').bind(since).run();
+// Slows down password guessing. limits: { key: tries allowed per 15 minutes }
+async function throttle(db, limits) {
+  const keys = Object.keys(limits);
+  await db.prepare('DELETE FROM attempts WHERE at < ?').bind(Date.now() - 15 * 60e3).run();
   for (const k of keys) {
     const { n } = await db.prepare('SELECT COUNT(*) AS n FROM attempts WHERE key = ?').bind(k).first();
-    if (n >= limit) throw new ApiError(429, 'Too many tries. Wait 15 minutes, then try again.');
+    if (n >= limits[k]) throw new ApiError(429, 'Too many tries. Wait 15 minutes, then try again.');
   }
   await db.batch(keys.map(k => db.prepare('INSERT INTO attempts (key, at) VALUES (?, ?)').bind(k, Date.now())));
 }
@@ -118,11 +118,12 @@ async function route(request, env) {
 
   if (method === 'POST' && path === '/login') {
     const email = cleanEmail(body.email);
-    await throttle(db, ['e:' + email, 'i:' + ip], 10);
+    const here = `e:${email}|${ip}`;
+    await throttle(db, { [here]: 10, ['i:' + ip]: 40, ['e:' + email]: 100 });
     const u = await db.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
     const hash = await hashKey(validKey(body.key) ? body.key : 'x', (u && u.salt) || 'none');
     if (!u || !u.hash || u.status === 'archived' || !same(hash, u.hash)) throw new ApiError(401, 'That email or password isn’t right.');
-    await db.prepare('DELETE FROM attempts WHERE key = ?').bind('e:' + email).run();
+    await db.prepare('DELETE FROM attempts WHERE key = ?').bind(here).run();
     return json({ ok: true }, 200, { 'set-cookie': await startSession(db, u.id) });
   }
 
@@ -145,7 +146,7 @@ async function route(request, env) {
 
   // One time only: makes the coach login. Needs the SETUP_CODE secret and an empty coach seat.
   if (method === 'POST' && path === '/setup') {
-    await throttle(db, ['s:' + ip], 5);
+    await throttle(db, { ['s:' + ip]: 5 });
     const taken = await db.prepare("SELECT id FROM users WHERE role = 'coach'").first();
     if (taken || !env.SETUP_CODE || !same(await sha(String(body.code || '')), await sha(env.SETUP_CODE))) throw new ApiError(403, 'Setup isn’t available.');
     const email = cleanEmail(body.email);

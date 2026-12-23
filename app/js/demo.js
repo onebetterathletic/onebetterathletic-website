@@ -3,7 +3,7 @@ import { handle, PHOTOS } from './core.js';
 import { addDays, clone, DAYS, monday, today, weekOf } from './util.js';
 import { parseSets } from './training.js';
 
-const KEY = 'oba:demo1';
+const KEY = 'oba:demo2';
 let mem = null;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* keep going in memory */ } };
 function data() {
@@ -96,6 +96,7 @@ function seed() {
     { id: 'maya', role: 'client', name: 'Maya Brooks', email: 'maya@example.com', status: 'active', joined: addDays(start, -3), lastSeen: addDays(t, -1) },
     { id: 'sam', role: 'client', name: 'Sam Keller', email: 'sam@example.com', status: 'active', joined: addDays(start, 9), lastSeen: t },
     { id: 'theo', role: 'client', name: 'Theo Laurent', email: 'theo@example.com', status: 'active', joined: addDays(start, -40), lastSeen: addDays(t, -6) },
+    { id: 'nina', role: 'client', name: 'Nina Park', email: 'nina@example.com', status: 'active', joined: t, lastSeen: t },
   ];
   const docs = { coach: [{ kind: 'template', id: 'preseason', data: sampleProgram('') }] };
   const person = (id, o) => {
@@ -104,9 +105,10 @@ function seed() {
     put('profile', 'main', { goal: o.goal, startWeight: o.from });
     put('membership', 'main', { plan: o.plan, currency: o.cur, founding: o.founding, status: o.status || 'active', start: o.start, whatsapp: '' });
     for (const v of o.photos || []) put('photo-added', v, { date: o.start, consent: true, sample: true });
-    const program = o.train && sampleProgram(start), diet = o.kcal && sampleDiet(o.kcal, o.protein);
+    const program = o.train && sampleProgram(o.fresh ? thisMon : start), diet = o.kcal && sampleDiet(o.kcal, o.protein);
     if (program) put('program', 'main', program);
     if (diet) put('diet', 'main', diet);
+    if (o.fresh) return;
     for (let w = 0; w <= 4; w++) {
       const week = weekOf(addDays(start, w * 7));
       if (program) {
@@ -143,5 +145,6 @@ function seed() {
   person('maya', { seed: 21, goal: 'Get faster for touch footy season', plan: 'training', cur: 'AUD', founding: true, start: addDays(start, -3), train: true, effort: 0.8, food: 0, strong: 0.6, from: 66, drop: 0.05, photos: PHOTOS, replied: true, notes: ['Loved the sprints.', '', 'Missed one, had a wedding.', 'Back on it.'], replies: [] });
   person('sam', { seed: 33, goal: 'Eat better around shift work', plan: 'nutrition', cur: 'EUR', start: addDays(start, 9), kcal: 2300, protein: 170, effort: 0, food: 0.7, strong: 1, from: 84, drop: 0.4, photos: PHOTOS, notes: ['', '', 'Night shifts were tough.', 'Easier this week. Prep helped a lot.'], replies: [] });
   person('theo', { seed: 45, goal: 'Come back stronger after a long off-season', plan: 'performance', cur: 'EUR', status: 'due', start: addDays(start, -40), train: true, kcal: 2900, protein: 190, effort: 0.7, food: 0.5, strong: 0.9, from: 92, drop: 0.1, stops: 6, photos: PHOTOS, notes: ['Good.', 'Travelled for work.', ''], replies: [] });
+  person('nina', { seed: 3, goal: 'First proper program', plan: 'performance', cur: 'USD', founding: true, start: t, train: true, kcal: 2200, protein: 150, from: 68, fresh: true });
   return { as: 'john', users, docs };
 }

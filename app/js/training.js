@@ -93,7 +93,7 @@ export function strengthHistory(logs) {
 export function weekSessions(program, logs, date = today()) {
   const days = weekOf(date), wk = clampWeek(program, weekNumber(program, date));
   const planned = phaseFor(program, wk).days;
-  const done = logs.filter(l => l.data.finished && days.includes(logDate(l)));
+  const done = planned.map(d => logs.find(l => l.data.finished && l.data.dayId === d.id && days.includes(logDate(l)))).filter(Boolean);
   return { planned, done, week: wk, isDone: d => done.find(l => l.data.dayId === d.id) };
 }
 export const clampWeek = (program, w) => Math.min(Math.max(w, 1), lastWeek(program));
@@ -102,9 +102,13 @@ export const clampWeek = (program, w) => Math.min(Math.max(w, 1), lastWeek(progr
 export function weeksOnTrack(program, logs) {
   if (!program) return 0;
   let n = 0;
-  const hit = date => { const s = weekSessions(program, logs, date); return s.planned.length && s.done.length >= Math.ceil(s.planned.length * 0.8); };
+  const hit = date => {
+    if (monday(date) >= monday(program.start)) { const s = weekSessions(program, logs, date); return s.planned.length > 0 && s.done.length >= Math.ceil(s.planned.length * 0.8); }
+    const days = weekOf(date), old = logs.filter(l => l.data.finished && days.includes(logDate(l))); // weeks on an earlier program
+    return old.length > 0 && old.length >= Math.ceil((old[0].data.planned || 1) * 0.8);
+  };
   if (hit(today())) n++;
-  for (let d = addDays(monday(today()), -7); d >= addDays(monday(program.start), 0); d = addDays(d, -7)) { if (hit(d)) n++; else break; }
+  for (let d = addDays(monday(today()), -7); n < 520; d = addDays(d, -7)) { if (hit(d)) n++; else break; }
   return n;
 }
 

@@ -1,0 +1,86 @@
+// Starts the app: signs in, picks the client or coach side, and routes between screens.
+import { S, call, flush, load, logout, passwordKey, demoUser } from './api.js';
+import { on, render, route, setRenderer, toast, go, closeSheet } from './ui.js';
+import { $, html, icon, firstName } from './util.js';
+import { clientScreen, clientTabs } from './client.js';
+import { coachScreen, coachTabs } from './coach.js';
+import { workoutScreen, startTicking } from './workout.js';
+
+const app = $('#app');
+let status = 'loading', lastRoute = '';
+
+setRenderer(() => {
+  const [page, a] = route();
+  const paint = (body, cls = '') => { app.className = cls; app.innerHTML = String(body); };
+  if (page === 'join' && !S.demo) return paint(joinScreen(a), 'door');
+  if (status === 'loading') return;
+  if (status === 'offline') return paint(html`<main class="door-in"><h1>No connection</h1><p>Check your signal, then try again.</p><button class="btn" data-do="retry">Try again</button></main>`, 'door');
+  if (page === 'setup') return paint(setupScreen(), 'door');
+  if (status === 'login') return paint(loginScreen(), 'door');
+  const coach = S.me.role === 'coach';
+  document.body.classList.toggle('is-coach', coach);
+  if (!coach && page === 'workout' && !S.locked) return paint(workoutScreen(), 'gym');
+  const tabs = coach ? coachTabs() : clientTabs();
+  const here = (tabs.find(t => t.id === page || t.match?.includes(page)) || tabs[0]).id;
+  const body = coach ? coachScreen(route()) : clientScreen(route());
+  paint(html`${S.demo ? demoBar() : ''}<div class="shell">
+    <main id="main" tabindex="-1">${S.offline ? html`<p class="offline">No signal. Everything you log is saved on this phone and sent when you’re back.</p>` : ''}${body}</main>
+    <nav class="tabs" aria-label="Main">${coach ? html`<img class="tabs-logo" src="/assets/oba-horizontal_on-dark.svg" alt="One Better Athletic">` : ''}${tabs.map(t => html`<a href="#/${t.id}" id="tab-${t.id}" ${t.id === here ? 'aria-current=page' : ''}>${icon(t.icon)}<span>${t.label}</span>${t.badge ? html`<em>${t.badge}</em>` : ''}</a>`)}
+    ${coach && !S.demo ? html`<button class="tabs-out" data-do="signOut">Sign out</button>` : ''}</nav></div>`, coach ? 'coach' : 'client');
+});
+
+const demoBar = () => html`<div class="demo"><span>Demo<i>, made-up people</i></span><label class="sr" for="demo-as">View as</label><select id="demo-as" data-change="demoAs">${demoUser.list().map(u => html`<option value="${u.id}" ${u.id === demoUser.id ? 'selected' : ''}>${u.role === 'coach' ? 'Coach view (you)' : `Client: ${firstName(u.name)}${u.id === 'nina' ? ' · day one' : ''}`}</option>`)}</select></div>`;
+
+const door = (title, text, body) => html`<div class="door-pic"><img src="/app/img/welcome.webp" alt=""><img class="door-logo" src="/app/img/mark.svg" alt="One Better Athletic"></div><main class="door-in"><h1>${title}</h1><p>${text}</p>${body}</main>`;
+const loginScreen = () => door('Welcome back.', 'Sign in with the email Calum set you up with.', html`<form data-submit="signIn" class="stack">
+  <label>Email<input id="li-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" required></label>
+  <label>Password<input id="li-pass" name="password" type="password" autocomplete="current-password" required></label>
+  <button class="btn">Sign in</button></form><p class="small muted">Forgot your password? Message Calum for a new link.</p>`);
+let invite = null;
+function joinScreen(token) {
+  if (!invite || invite.token !== token) {
+    invite = { token };
+    call('GET', '/join/' + encodeURIComponent(token)).then(r => Object.assign(invite, r), e => { invite.error = e.message === 'not_set_up' ? 'This invite link isn’t ready yet.' : e.message; }).then(render);
+  }
+  if (invite.error) return door('Link not working', invite.error, html`<a class="btn" href="#/today">Go to sign in</a>`);
+  if (!invite.email) return door('One moment', 'Opening your invite.', '');
+  return door(`Welcome, ${firstName(invite.name)}.`, 'Choose a password and you’re in.', html`<form data-submit="join" class="stack">
+    <label>Email<input value="${invite.email}" type="email" autocomplete="username" readonly></label>
+    <label>New password<input id="jn-pass" name="password" type="password" autocomplete="new-password" minlength="10" required aria-describedby="jn-hint"></label>
+    <p id="jn-hint" class="small muted">At least 10 characters. Three random words works well.</p>
+    <button class="btn">Start</button></form>`);
+}
+const setupScreen = () => door('Coach setup', 'This makes your coach login. It only works once.', html`<form data-submit="setup" class="stack">
+  <label>Setup code<input name="code" autocomplete="off" required></label><label>Your name<input name="name" value="Calum Gahan" required></label>
+  <label>Email<input name="email" type="email" autocomplete="username" required></label>
+  <label>Password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><p class="small muted">At least 12 characters, and not one you use anywhere else.</p>
+  <button class="btn">Create my login</button></form>`);
+
+async function start() { status = await load(); render(); }
+on({
+  retry: start,
+  async signIn(f) { const email = f.email.value; await call('POST', '/login', { email, key: await passwordKey(email, f.password.value) }); await start(); },
+  async join(f) { await call('POST', '/join/' + invite.token, { key: await passwordKey(invite.email, f.password.value) }); history.replaceState(null, '', '#/today'); await start(); },
+  async setup(f) { const email = f.email.value; await call('POST', '/setup', { code: f.code.value.trim(), name: f.name.value, email, key: await passwordKey(email, f.password.value) }); history.replaceState(null, '', '#/clients'); await start(); },
+  async signOut() { await flush(); if (S.pending) throw new Error('Some of what you logged hasn’t been sent yet. Get back online first, then sign out.'); await logout(); S.me = null; S.docs = []; status = 'login'; closeSheet(); history.replaceState(null, '', '#/'); render(); },
+  async demoAs(el) { demoUser.set(el.value); history.replaceState(null, '', '#/'); await start(); scrollTo(0, 0); },
+  async demoReset() { demoUser.reset(); localStorage.removeItem('oba:active'); localStorage.removeItem('oba:setup'); closeSheet(); await start(); toast('Demo is back to the start.'); },
+});
+addEventListener('hashchange', () => {
+  closeSheet();
+  const now = route().join('/');
+  render();
+  if (now !== lastRoute) { scrollTo(0, 0); $('#main')?.focus({ preventScroll: true }); }
+  lastRoute = now;
+});
+addEventListener('oba:sync', () => { if (!$('#sheet').open && !document.activeElement?.matches('input,textarea,select')) render(); });
+// Coming back to the app after a while: fetch anything new (a reply, a new program).
+let hidden = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { hidden = Date.now(); return; }
+  if (Date.now() - hidden > 60000 && status === 'ok' && route()[0] !== 'workout' && !$('#sheet').open && !document.activeElement?.matches('input,textarea')) { status = await load(); render(); }
+});
+start();
+startTicking();
+if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {});
+export { go };

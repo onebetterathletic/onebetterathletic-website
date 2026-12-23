@@ -17,7 +17,8 @@ export function readCells(text) {
   rows.at(-1).push(cell.trim());
   return rows.map(r => { const at = r.findIndex(Boolean); return at < 0 ? [] : r[0] === '' ? r.slice(1) : r; });
 }
-const title = s => s.replace(/\p{L}[\p{L}'’]*/gu, w => w[0].toUpperCase() + w.slice(1).toLowerCase());
+const SMALL = /^(the|a|an|and|of|for|to|in|on|with|or)$/i;
+const title = s => s.replace(/\p{L}[\p{L}'’]*/gu, (w, at) => at && SMALL.test(w) ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase());
 
 export function parseProgram(text) {
   const rows = readCells(text);

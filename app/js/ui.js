@@ -9,6 +9,8 @@ export function render() {
   const id = document.activeElement?.id, y = scrollY;
   renderer();
   scrollTo(0, y);
+  const now = $('.weeks [aria-pressed=true]');
+  if (now) now.parentElement.scrollLeft = now.offsetLeft - now.parentElement.clientWidth / 2 + now.offsetWidth / 2;
   if (id) document.getElementById(id)?.focus({ preventScroll: true });
 }
 export const go = hash => { if (location.hash === hash) render(); else location.hash = hash; };
