@@ -42,7 +42,7 @@ export function groups(day) {
   return res;
 }
 
-const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+export const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 export const sameExercise = (a, b) => norm(a) === norm(b);
 
 /** Finished workouts, newest first. */
@@ -117,4 +117,63 @@ export function nextSession(program, logs) {
   const s = weekSessions(program, logs);
   return s.planned.find(d => !s.isDone(d)) || null;
 }
-export const demoUrl = ex => ex.demo && /^https:\/\//.test(ex.demo) ? ex.demo : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.name + ' exercise form');
+/** The program to train from today. When the next one is loaded early, the current one stays until its last day. */
+export function currentProgram(docs, date = today()) {
+  const next = docs.find(d => d.kind === 'program')?.data;
+  if (!next || weekNumber(next, date) >= 1) return next || null;
+  return pastPrograms(docs).find(p => p.ended >= date && weekNumber(p, date) >= 1) || next;
+}
+export const upNext = (docs, date = today()) => { const next = docs.find(d => d.kind === 'program')?.data; return next && next.start > date && currentProgram(docs, date) !== next ? next : null; };
+export const pastPrograms = docs => docs.filter(d => d.kind === 'pastprogram').map(d => d.data).sort((a, b) => b.start.localeCompare(a.start));
+
+/** Every session of a program laid out by week and day, with the workout that was logged for it. */
+export function programGrid(program, logs, date = today()) {
+  const end = program.ended && program.ended < date ? program.ended : date;
+  return Array.from({ length: lastWeek(program) }, (_, i) => i + 1).map(week => {
+    const from = addDays(monday(program.start), (week - 1) * 7), s = weekSessions(program, logs, from), to = addDays(from, 6);
+    const state = to < monday(end) ? 'past' : from <= end ? 'now' : 'later';
+    return { week, from, to, state, phase: phaseFor(program, week), days: s.planned.map(day => ({ day, log: s.isDone(day) || null })) };
+  }).filter(w => !program.ended || w.from <= program.ended);
+}
+/** Sessions done out of sessions due, up to the end of last week, plus anything already done this week. */
+export function completion(program, logs, date = today(), weeks = 0) {
+  const grid = programGrid(program, logs, date), past = grid.filter(w => w.state === 'past' || (program.ended && w.state === 'now')), use = weeks ? past.slice(-weeks) : past, now = grid.find(w => w.state === 'now' && !program.ended);
+  const count = (list, f) => sum(list.map(w => w.days.filter(f).length)), early = now ? now.days.filter(d => d.log).length : 0;
+  const done = count(use, d => d.log) + early, due = count(use, () => true) + early;
+  return { done, due, share: due ? done / due : null, week: clampWeek(program, weekNumber(program, date)), weeks: lastWeek(program), total: count(grid, () => true) };
+}
+
+/** Every exercise they've logged, oldest session first: what they lifted, their best set and the total. */
+export function exerciseHistory(logs) {
+  const map = new Map();
+  for (const l of doneLogs(logs).reverse()) for (const e of l.data.exercises || []) {
+    const sets = e.sets.filter(s => s.done);
+    if (!sets.length) continue;
+    const k = norm(e.name), had = map.get(k) || { key: k, name: e.name, sessions: [] };
+    map.set(k, had);
+    had.sessions.push({ id: l.id, date: logDate(l), workout: l.data.name, week: l.data.week, scheme: e.scheme, sets,
+      top: Math.max(0, ...sets.map(s => s.kg || 0)), max: bestOf(e.sets), total: sum(sets.map(s => (s.kg || 0) * (s.reps || 0))), reps: Math.max(0, ...sets.map(s => s.reps || 0)), secs: Math.max(0, ...sets.map(s => s.secs || 0)) });
+  }
+  return [...map.values()].map(x => {
+    const kind = x.sessions.some(s => s.top) ? 'kg' : x.sessions.some(s => s.secs) ? 'secs' : 'reps', key = { kg: 'top', secs: 'secs', reps: 'reps' }[kind];
+    const pts = x.sessions.filter(s => s[key] > 0), first = pts[0]?.[key] || 0, last = pts.at(-1)?.[key] || 0;
+    return { ...x, kind, first, last, gain: last - first, best: pts.reduce((a, s) => s[key] > (a?.[key] || 0) ? s : a, null), date: x.sessions.at(-1).date };
+  });
+}
+/** Average change in estimated max across their lifts, in percent, since a date. */
+export function strengthGain(logs, from = '') {
+  const g = strengthHistory(logs.filter(l => logDate(l) >= from)).filter(l => l.points.length > 1).map(l => l.points.at(-1).v / l.points[0].v - 1);
+  return g.length ? sum(g) / g.length * 100 : null;
+}
+/** Which lifts were a new best on the day. The first time doing a lift doesn't count. */
+export function newBests(logs) {
+  const best = new Map(), out = new Map();
+  for (const l of doneLogs(logs).reverse()) for (const e of l.data.exercises || []) {
+    const v = bestOf(e.sets), k = norm(e.name), had = best.get(k);
+    if (!v) continue;
+    if (had && v > had + 0.01) out.set(l.id, [...(out.get(l.id) || []), e.name]);
+    if (!had || v > had) best.set(k, v);
+  }
+  return out;
+}
+export const setsDone = log => { const all = (log.exercises || []).flatMap(e => e.sets); return { done: all.filter(s => s.done).length, total: all.length }; };

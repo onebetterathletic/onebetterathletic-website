@@ -1,8 +1,10 @@
 // The workout screen: tick sets, rest timer, last time's numbers, finish.
 import { S, allDocs, getDoc, read, save, write } from './api.js';
+import { can, plan } from './access.js';
 import { closeSheet, go, on, render, sheet, toast, bar, chain } from './ui.js';
-import { $, firstName, html, icon, readKg, showKg, sum, today, clamp } from './util.js';
-import { allDays, bestOf, demoUrl, groups, lastTime, nextLoad, parseSets, volume, weekNumber, clampWeek, weekSessions, e1rm, STEP } from './training.js';
+import { $, ago, firstName, html, icon, readKg, showKg, sum, today, clamp } from './util.js';
+import { allDays, bestOf, currentProgram, exerciseHistory, groups, lastTime, nextLoad, norm, parseSets, upNext, volume, weekNumber, clampWeek, weekSessions, e1rm } from './training.js';
+import { watchButton } from './video.js';
 
 const KEY = 'oba:active';
 export const FEEL = ['Easy', 'Moderate', 'Hard', 'Very hard', 'Max effort'];
@@ -13,18 +15,18 @@ const store = () => { write(KEY, A); if (A) save('log', A.id, record(false)); };
 export const activeWorkout = () => A && A.me === S.me?.id ? A : null;
 
 export function beginWorkout(day) {
-  const program = getDoc('program');
+  const up = upNext(S.docs), program = up && allDays(up).includes(day) ? up : currentProgram(S.docs);
   const logs = allDocs('log');
   let id = today(), n = 2;
   while (logs.some(l => l.id === id && l.data.finished)) id = `${today()}-${n++}`;
-  A = { me: S.me.id, id, dayId: day.id, name: day.name, warmup: day.warmup, week: clampWeek(program, weekNumber(program)), planned: weekSessions(program, logs).planned.length, started: Date.now(), warm: false, open: {},
+  A = { me: S.me.id, id, pid: program.pid || '', dayId: day.id, name: day.name, warmup: day.warmup, week: clampWeek(program, weekNumber(program)), planned: weekSessions(program, logs).planned.length, started: Date.now(), warm: false, open: {},
     exercises: day.exercises.map(e => ({ ...e, sets: parseSets(e.sets).map(t => ({ ...t, kg: null, got: null, done: false })), scheme: e.sets })) };
   finished = null; seen = null;
   unlockSound();
   write(KEY, A);
   go('#/workout');
 }
-const record = done => ({ dayId: A.dayId, name: A.name, week: A.week, planned: A.planned, started: A.started, finished: done, minutes: Math.max(1, Math.round(((A.last || Date.now()) - A.started) / 60000)),
+const record = done => ({ dayId: A.dayId, pid: A.pid || '', name: A.name, week: A.week, planned: A.planned, started: A.started, finished: done, minutes: Math.max(1, Math.round(((A.last || Date.now()) - A.started) / 60000)),
   exercises: A.exercises.map(e => ({ id: e.id, name: e.name, scheme: e.scheme, sets: e.sets.map(s => s.secs ? { kg: s.kg, secs: s.got ?? s.secs, done: s.done } : { kg: s.kg, reps: s.got ?? s.reps ?? null, done: s.done }) })) });
 
 let seen = null; // last-time lookups for this workout
@@ -65,7 +67,7 @@ export function workoutScreen() {
       <div><b>${A.name}</b><span><span id="elapsed">${clock(Date.now() - A.started)}</span> · ${done} of ${total} sets</span></div>
       <button class="btn btn--small ${done === total ? '' : 'btn--ghost'}" data-do="askFinish">Finish</button>${bar(done, total, `${done} of ${total} sets done`)}</header>
     <main id="main" tabindex="-1" class="gym-main">
-    ${allDocs('log').some(l => l.data.finished) ? '' : html`<section class="hint"><h3>Your first workout</h3><ul><li>${icon('edit')}Type the weight you used. Next time it’s filled in for you.</li><li>${icon('check')}Tap the tick after each set. Your rest timer starts by itself.</li><li>${icon('play')}Not sure how to do one? Tap Demo.</li></ul></section>`}
+    ${allDocs('log').some(l => l.data.finished) ? '' : html`<section class="hint"><h3>Your first workout</h3><ul><li>${icon('edit')}Type the weight you used. Next time it’s filled in for you.</li><li>${icon('check')}Tap the tick after each set. Your rest timer starts by itself.</li><li>${icon('play')}Not sure how to do one? Tap Watch.</li></ul></section>`}
     ${A.warmup ? html`<button class="warm ${A.warm ? 'is-done' : ''}" id="warm" data-do="tickWarm" aria-pressed="${String(A.warm)}"><span class="tick ${A.warm ? 'on' : ''}">${icon('check')}</span><span><b>Warm-up</b>${A.warmup}</span></button>` : ''}
     ${gs.map((g, i) => groupCard(g, i, current))}
     <button class="btn wide" data-do="askFinish">Finish workout</button></main>
@@ -82,9 +84,9 @@ function groupCard(g, i, current) {
 const restText = s => s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} sec` : ''}` : `${s} sec`;
 function exercise(e) {
   const u = units(), { up } = history(e), timed = e.sets.some(s => s.secs);
-  return html`<article class="exc" data-ex="${e.id}"><header><h2>${e.name}</h2><a class="demo-link" href="${demoUrl(e)}" target="_blank" rel="noopener">${icon('play')} Demo</a></header>
+  return html`<article class="exc" data-ex="${e.id}"><header><h2>${e.name}</h2>${watchButton(e)}</header>
     <p class="target"><b>${e.scheme || 'As written'}</b>${e.load ? html` · ${e.load}` : ''}</p>${e.note ? html`<p class="cue">${e.note}</p>` : ''}
-    <p class="last">${lastLine(e)}</p>${up ? html`<p class="up">${icon('up')} You hit every rep last time, so go up ${showKg(up, u)} ${u}.</p>` : ''}
+    <p class="last">${lastLine(e)}${history(e).prev ? html` <button data-do="liftHistory" data-name="${e.name}">All</button>` : ''}</p>${up ? html`<p class="up">${icon('up')} You hit every rep last time, so go up ${showKg(up, u)} ${u}.</p>` : ''}
     <div class="sets"><div class="row rowhead"><span>Set</span><span>${u}</span><span>${timed ? 'Sec' : 'Reps'}</span><span class="sr">Done</span></div>
     ${e.sets.map((s, i) => html`<div class="row ${s.done ? 'is-done' : ''}"><span class="n">${s.type === 'drop' ? 'Drop' : i + 1}</span>
       <input id="kg-${e.id}-${i}" inputmode="decimal" autocomplete="off" data-select data-change="setKg" data-i="${i}" aria-label="${e.name}, set ${i + 1}, weight in ${u}" value="${s.kg != null ? showKg(s.kg, u) : ''}" placeholder="${showKg(ghost(e, i), u) || '–'}">
@@ -178,8 +180,12 @@ on({
     if (open === allSets().length) return sheet('Nothing ticked yet', html`<p class="muted">Tick a set as you finish it. If you opened this by mistake, you can close the workout.</p><div class="stack mt"><button class="btn" data-do="closeSheet">Keep training</button><button class="btn btn--quiet" data-do="dropWorkout">Close this workout</button></div>`);
     sheet('How did that feel?', html`${open ? html`<p class="note-line">You have ${open} ${open === 1 ? 'set' : 'sets'} not ticked. That’s fine, they’ll show as skipped.</p>` : ''}
       <form data-submit="saveWorkout" class="stack"><fieldset class="feel"><legend class="sr">Effort</legend>${FEEL.map((l, i) => html`<label><input type="radio" name="feel" value="${i + 1}" required><span>${l}</span></label>`)}</fieldset>
-      <label>Note to Calum (optional)<textarea name="note" rows="3" maxlength="1000" placeholder="Anything that hurt, felt great or got swapped"></textarea></label>
+      <label>Note to Calum (optional)<textarea name="note" rows="3" maxlength="1000" placeholder="Anything that hurt, felt great or got swapped"></textarea><small>${can('notes') ? `Calum replies ${plan().replies}.` : can('checkin') ? 'Calum reads these with your weekly check-in.' : 'Saved with this workout.'}</small></label>
       <button class="btn">Save workout</button><button type="button" class="btn btn--quiet" data-do="closeSheet">Keep training</button></form>`);
+  },
+  liftHistory(el) {
+    const u = units(), h = exerciseHistory(allDocs('log')).find(x => x.key === norm(el.dataset.name));
+    sheet(el.dataset.name, html`<p class="muted">What you did last time, and the times before.</p><ul class="card list">${h.sessions.slice(-8).reverse().map(x => html`<li class="exlog"><b>${ago(x.date)}</b><span class="muted">${x.scheme}</span><div class="chips">${x.sets.map(q => html`<span>${q.kg ? html`<b>${showKg(q.kg, u)}</b> x ` : ''}${q.secs ? `${q.secs} sec` : q.reps ?? '–'}</span>`)}</div></li>`)}</ul>`);
   },
   dropWorkout() { A = null; write(KEY, null); letSleep(); closeSheet(); go('#/train'); },
   saveWorkout(f) {
@@ -187,7 +193,7 @@ on({
     const pbs = A.exercises.flatMap(e => { const { best } = history(e), top = record(true).exercises.find(x => x.id === e.id).sets.filter(x => x.done).sort((a, b) => e1rm(b) - e1rm(a))[0]; return best && top && e1rm(top) > best + 0.01 ? [{ name: e.name, kg: top.kg, reps: top.reps }] : []; });
     const log = { ...record(true), feel: +f.feel.value, note: f.note.value.trim() };
     save('log', A.id, log);
-    const program = getDoc('program'), wk = weekSessions(program, allDocs('log'));
+    const program = currentProgram(S.docs), wk = weekSessions(program, allDocs('log'));
     finished = { log, pbs, done: wk.done.length, total: wk.planned.length };
     A = null; write(KEY, null); letSleep(); closeSheet(); $('#toast').classList.remove('show'); render(); scrollTo(0, 0);
   },
@@ -201,4 +207,3 @@ function doneScreen() {
     ${pbs.length ? html`<h2>New bests</h2><ul class="pbs">${pbs.map(p => html`<li><b>${p.name}</b><span>${showKg(p.kg, u)} ${u} x ${p.reps}</span></li>`)}</ul>` : ''}
     <p class="muted">Calum can see this workout now.</p><button class="btn wide" data-do="closeDone">Back to today</button></main>`;
 }
-export { allDays, STEP };

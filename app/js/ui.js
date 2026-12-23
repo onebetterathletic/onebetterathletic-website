@@ -74,12 +74,12 @@ export const seg = (items, current, action) => html`<div class="seg" role="tabli
 export const empty = (title, text) => html`<div class="empty"><b>${title}</b><p>${text}</p></div>`;
 
 /** One line over time. points: [{date, v}]; dots: raw readings shown faintly behind a trend. */
-export function lineChart(points, { fmt = v => v, label = '', dots = null } = {}) {
+export function lineChart(points, { fmt = v => v, label = '', dots = null, wide = false } = {}) {
   if (points.length < 2) return html`<p class="muted small">The chart starts once there are two entries.</p>`;
-  const W = 340, H = 170, L = 38, R = 12, T = 14, B = 24;
+  const W = wide ? 700 : 340, H = wide ? 230 : 170, L = 38, R = 12, T = 14, B = 24;
   const all = [...points, ...(dots || [])].map(p => p.v);
   let lo = Math.min(...all), hi = Math.max(...all);
-  const step = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200].find(s => (hi - lo) / s <= 3) || 500;
+  const step = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000].find(s => (hi - lo) / s <= (wide ? 4 : 3)) || 500;
   lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; if (lo === hi) hi = lo + step;
   const d0 = points[0].date, span = Math.max(1, diffDays(d0, points.at(-1).date));
   const x = d => L + diffDays(d0, d) / span * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);

@@ -1,9 +1,10 @@
 // The demo: made-up clients and numbers, saved only in this browser.
 import { handle, PHOTOS } from './core.js';
-import { addDays, clone, DAYS, monday, today, weekOf } from './util.js';
-import { parseSets } from './training.js';
+import { addDays, clone, monday, today, toDate, weekOf } from './util.js';
+import { cuttingDiet, cuttingProgram } from './sample.js';
+import { parseSets, phaseFor } from './training.js';
 
-const KEY = 'oba:demo2';
+const KEY = 'oba:demo4';
 let mem = null;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* keep going in memory */ } };
 function data() {
@@ -20,6 +21,7 @@ export const demoUser = {
 };
 
 const store = {
+  bills: async () => [],
   users: async () => clone(data().users),
   user: async id => clone(data().users.find(u => u.id === id) || null),
   async saveUser(u) { Object.assign(data().users.find(x => x.id === u.id), u); persist(); },
@@ -66,63 +68,62 @@ function sampleProgram(start) {
     { id: p + '4', name: 'Full Body Power', warmup: 'Row 5 min, hinges, light trap bar set', exercises: [
       ex('A1', 'Trap Bar Deadlift', p === 'a' ? '4 x 6' : '5 x 4', 'Drive the floor away', 150), ex('B1', 'Incline Dumbbell Press', '3 x 10', 'Moderate', 90), ex('B2', 'Single-Arm Row', '3 x 10 ea', 'Moderate', 90), ex('C1', 'Pallof Press', '3 x 12 ea', 'Cable or band', 45)] },
   ];
-  return { name: 'Pre-Season Strength', start, phases: [{ name: 'Build the base', from: 1, to: 4, days: days('a') }, { name: 'Heavier, lower reps', from: 5, to: 8, days: days('b') }] };
+  return { pid: 'preseason', name: 'Pre-Season Strength', start, phases: [{ name: 'Build the base', from: 1, to: 4, days: days('a') }, { name: 'Heavier, lower reps', from: 5, to: 8, days: days('b') }] };
 }
-const BASE = { 'Back Squat': 100, 'Romanian Deadlift': 80, 'Walking Lunge': 16, 'Bench Press': 77.5, 'Chest-Supported Row': 60, 'Half-Kneeling Press': 18, 'Lat Pulldown': 55, 'Farmer Carry': 32, 'Trap Bar Deadlift': 130, 'Incline Dumbbell Press': 28, 'Single-Arm Row': 32, 'Pallof Press': 15, 'Sled Push': 80 };
-
-const meal = (id, slot, name, prep, time, kcal, p, c, f, ingredients, method) => ({ id, slot, name, prep, time, kcal, p, c, f, ingredients, method });
-function sampleDiet(kcal, protein) {
-  const meals = [
-    meal('eggs', 'Breakfast', 'Eggs, sourdough and berries', '10 min', '10 min', 540, 36, 45, 23, '3 eggs\n2 slices sourdough\n10 g butter\n1 cup berries', 'Scramble the eggs in the butter over a low heat.\nToast the sourdough.\nServe with the berries on the side.'),
-    meal('yog', 'Breakfast', 'Greek yoghurt, honey and banana', 'No cooking', '3 min', 480, 38, 62, 9, '300 g Greek yoghurt\n1 banana\n1 tbsp honey\n30 g oats', 'Stir the oats through the yoghurt.\nTop with banana and honey.'),
-    meal('beefrice', 'Lunch', 'Beef and rice bowl', 'Cook 4 serves on Sunday', '25 min', 680, 52, 74, 18, '180 g lean beef strips\n200 g cooked rice\n1 cup cucumber and tomato\n1 tbsp soy sauce', 'Fry the beef in a hot pan for 4 minutes.\nAdd the soy sauce and toss.\nServe over rice with the salad.'),
-    meal('wrap', 'Lunch', 'Chicken and avocado wraps', '10 min', '10 min', 640, 50, 58, 22, '160 g cooked chicken\n2 wraps\n½ avocado\nHandful of lettuce', 'Mash the avocado onto the wraps.\nAdd chicken and lettuce, then roll.'),
-    meal('shake', 'Snack', 'Protein shake and an apple', 'Grab and go', '2 min', 290, 32, 36, 3, '1 scoop whey\n250 ml milk\n1 apple', 'Shake the whey and milk.\nEat the apple on the side.'),
-    meal('steak', 'Dinner', 'Steak, potatoes and green beans', '25 min', '25 min', 690, 55, 56, 25, '220 g rump steak\n300 g potatoes\n100 g green beans\n10 g butter', 'Boil the potatoes for 15 minutes.\nCook the steak 3 to 4 minutes each side, then rest it for 5.\nSteam the beans and finish everything with the butter.'),
-    meal('salmon', 'Dinner', 'Salmon, rice and mango salsa', '20 min', '20 min', 670, 44, 70, 22, '170 g salmon\n200 g cooked rice\n½ mango\nLime and coriander', 'Pan-fry the salmon 4 minutes skin side down, then 3 on the other side.\nDice the mango with lime and coriander.\nServe over the rice.'),
-    meal('choc', 'Treat', 'Dark chocolate and strawberries', 'No cooking', '1 min', 180, 3, 18, 11, '25 g dark chocolate\n1 cup strawberries', 'That’s it. Enjoy it.'),
-  ];
-  const week = {};
-  DAYS.forEach((d, i) => { week[d] = { Breakfast: i > 4 ? 'eggs' : 'yog', Lunch: i % 2 ? 'wrap' : 'beefrice', Snack: 'shake', Dinner: i % 2 ? 'salmon' : 'steak', Treat: 'choc' }; });
-  return { targets: { kcal, p: protein, c: 260, f: 75, water: 3 }, slots: ['Breakfast', 'Lunch', 'Snack', 'Dinner', 'Treat'], meals, week,
-    tips: ['Swap any lunch for any other lunch, and any dinner for any other dinner.', 'Prep twice a week: Sunday and Wednesday.'] };
+const BASE = { 'Back Squat': 100, 'Romanian Deadlift': 80, 'Walking Lunge': 16, 'Bench Press': 77.5, 'Chest-Supported Row': 60, 'Half-Kneeling Press': 18, 'Lat Pulldown': 55, 'Farmer Carry': 32, 'Trap Bar Deadlift': 130, 'Incline Dumbbell Press': 28, 'Single-Arm Row': 32, 'Pallof Press': 15, 'Sled Push': 80,
+  'Single-Leg Calf Raise': 20, 'Bulgarian Split Squat': 17.5, 'Heel-Elevated Goblet Squat': 24, 'Leg Extension': 50, 'Double-Leg Calf Raise': 80, 'Incline Barbell Bench': 70, 'DB External Rotation Complex': 5, 'Full-Range DB Fly': 8, 'DB Upright Chest Raise': 10, 'Cable Fly': 15, 'Decline DB Bench (drop set)': 40, 'Plate Squeeze Press': 10,
+  'Incline DB Row + Pause': 26, 'DB Shrug + Band': 32, 'Underhand Chin-Up': 2.5, 'Straight-Arm Pulldown': 30, 'Double-Tap Bench Pull': 50, 'Single-Arm Tripod Row': 34, 'Single-Arm High-Elbow Row': 24, 'Renegade Row': 15, 'T-Bar Row + 2 sec Pause': 50, 'Seated Cable Row + Pause': 55,
+  'Strict BB Military Press': 50, 'Forward-Leaning DB Press': 18, 'DB Lateral Raise': 10, 'DB Front Raise': 10, 'Rear Delt Fly': 10, 'Arnold Press': 18, 'Upright Row': 30, 'Landmine Press': 30, 'BB Head Scraper': 25, 'Close-Grip Bench': 65, 'DB Skull Crusher': 12, 'Reverse Curl': 25, '21s': 20, 'Tricep Extension': 25, 'Rope Cable Curl': 25 };
+const LIGHT = /raise|fly|rotation|curl|skull|pallof|squeeze|extension|pulldown|half-kneeling|lunge|scraper|21s/i;
+/** What someone would have lifted that day: up a little every few weeks, small jumps on small lifts, pyramids and drop sets as written. */
+function weightsFor(name, scheme, sets, w, strong, r) {
+  const base = BASE[name];
+  if (!base) return sets.map(() => null);
+  const small = LIGHT.test(name), step = small ? 1 : 2.5, up = Math.floor((w - 1) * (small ? 0.18 : 0.45) + r() * 0.8) * step, low = sets[0]?.reps <= 6 && !small ? 1.05 : 1;
+  const top = Math.max(step, Math.round(base * strong * low / step) * step + up), pyramid = /^\d+, /.test(scheme) && !/drop set/.test(name);
+  return sets.map((s, i) => s.type === 'drop' ? Math.round(top * 0.7 / step) * step : /drop set/.test(name) ? Math.max(10, top - i * 10) : pyramid ? top - [10, 5, 0, 0][i] : top);
 }
 
 function seed() {
   const t = today(), thisMon = monday(t), start = addDays(thisMon, -28);
   const users = [
     { id: 'coach', role: 'coach', name: 'Calum Gahan', email: 'coach@example.com', status: 'active', joined: start, lastSeen: t },
-    { id: 'john', role: 'client', name: 'John Dory', email: 'john@example.com', status: 'active', joined: addDays(start, -3), lastSeen: t },
+    { id: 'john', role: 'client', name: 'John Dory', email: 'john@example.com', status: 'active', joined: addDays(start, -59), lastSeen: t },
     { id: 'maya', role: 'client', name: 'Maya Brooks', email: 'maya@example.com', status: 'active', joined: addDays(start, -3), lastSeen: addDays(t, -1) },
     { id: 'sam', role: 'client', name: 'Sam Keller', email: 'sam@example.com', status: 'active', joined: addDays(start, 9), lastSeen: t },
     { id: 'theo', role: 'client', name: 'Theo Laurent', email: 'theo@example.com', status: 'active', joined: addDays(start, -40), lastSeen: addDays(t, -6) },
     { id: 'nina', role: 'client', name: 'Nina Park', email: 'nina@example.com', status: 'active', joined: t, lastSeen: t },
   ];
-  const docs = { coach: [{ kind: 'template', id: 'preseason', data: sampleProgram('') }] };
+  const docs = { coach: [{ kind: 'template', id: 'cut8', data: cuttingProgram() }, { kind: 'template', id: 'preseason', data: sampleProgram('') }, { kind: 'shared', id: 'main', data: { whatsapp: '', billing: '', videos: {}, plans: {} } }] };
   const person = (id, o) => {
     const r = rng(o.seed), list = docs[id] = [];
     const put = (kind, i, value) => list.push({ kind, id: i, data: value });
-    put('profile', 'main', { goal: o.goal, startWeight: o.from });
-    put('membership', 'main', { plan: o.plan, currency: o.cur, founding: o.founding, status: o.status || 'active', start: o.start, whatsapp: '' });
+    put('profile', 'main', { goal: o.goal, startWeight: o.from, ...o.about });
+    put('membership', 'main', { plan: o.plan, currency: o.cur, founding: o.founding, status: o.status || 'active', start: o.start });
+    if (o.note) put('private', 'main', { text: o.note });
+    if (o.ask) put('ask', o.ask, { date: addDays(t, -1) });
     for (const v of o.photos || []) put('photo-added', v, { date: o.start, consent: true, sample: true });
-    const program = o.train && sampleProgram(o.fresh ? thisMon : start), diet = o.kcal && sampleDiet(o.kcal, o.protein);
+    const program = o.cut ? cuttingProgram(start) : o.train && sampleProgram(o.fresh ? thisMon : start), diet = o.cut || o.food || o.eats ? cuttingDiet() : null;
+    const before = o.earlier && { ...sampleProgram(o.earlier), ended: addDays(o.earlier, 55) };
     if (program) put('program', 'main', program);
+    if (before) put('pastprogram', `${before.start}:${before.pid}`, before);
     if (diet) put('diet', 'main', diet);
     if (o.fresh) return;
-    for (let w = 0; w <= 4; w++) {
-      const week = weekOf(addDays(start, w * 7));
-      if (program) {
-        const phase = program.phases[w < 4 ? 0 : 1];
-        [0, 1, 3, 4].forEach((di, i) => {
+    const first = o.earlier || start, weeks = Math.round((toDate(start) - toDate(first)) / 6048e5) + 4, slots = [[0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4]];
+    for (let w = 0; w <= weeks; w++) {
+      const week = weekOf(addDays(first, w * 7)), left = weeks - w, P = before && week[0] < start ? before : program;
+      if (P) {
+        const wn = Math.round((toDate(week[0]) - toDate(monday(P.start))) / 6048e5) + 1, days = phaseFor(P, wn).days;
+        slots[days.length - 1].forEach((di, i) => {
           const date = week[di];
           if (date >= t || (o.stops && date > addDays(t, -o.stops)) || r() > o.effort) return;
-          const day = phase.days[i];
-          put('log', date, { dayId: day.id, name: day.name, week: w + 1, started: 0, minutes: 48 + Math.round(r() * 20), finished: true, feel: 3 + Math.round(r() * 2),
-            note: w === 3 && i === 0 ? 'Last set of squats was a grind but got it.' : '',
-            exercises: day.exercises.map(e => ({ id: e.id, name: e.name, scheme: e.sets, sets: parseSets(e.sets).map(s => {
-              const b = BASE[e.name] ? Math.round(BASE[e.name] * o.strong * (w < 4 ? 1 : 1.08) / 2.5) * 2.5 + w * 2.5 : null;
-              return s.secs ? { kg: b, secs: s.secs, done: true } : { kg: b, reps: s.reps - (r() > 0.93 ? 1 : 0), done: true };
-            }) })) });
+          const day = days[i];
+          put('log', date, { dayId: day.id, pid: P.pid, name: day.name, week: wn, planned: days.length, started: 0, minutes: 48 + Math.round(r() * 20), finished: true, feel: 2 + Math.round(r() * 2),
+            note: left === 1 && i === 0 ? 'Last set of squats was a grind but got it.' : left === 6 && i === 2 ? 'Shoulder felt a bit tight on the presses, fine by the end.' : '',
+            exercises: day.exercises.map(e => {
+              const plan = parseSets(e.sets), kg = weightsFor(e.name, e.sets, plan, P === before ? wn : wn + (before ? 3 : 0), o.strong, r);
+              return { id: e.id, name: e.name, scheme: e.sets, sets: plan.map((s, si) => s.secs ? { kg: kg[si], secs: s.secs, done: true } : { kg: kg[si], reps: s.type === 'drop' ? 12 : s.reps == null ? null : s.reps - (si === plan.length - 1 && r() > 0.85 ? 1 : 0), done: true }) };
+            }) });
         });
       }
       week.forEach((date, di) => {
@@ -130,21 +131,24 @@ function seed() {
         const past = date < t, d = { meals: {}, water: past ? Math.round((2 + r() * 1.5) * 4) / 4 : 0.75 };
         if (past) d.sleep = Math.round((6.5 + r() * 2) * 2) / 2;
         if (diet) diet.slots.forEach((slot, si) => { if (past ? r() < o.food : si === 0) d.meals[slot] = { done: true }; });
+        if (o.cut && past && di === 5 && w % 3 === 1) d.extras = [{ name: 'Two stubbies after work', kcal: 290, p: 2 }];
+        if (o.cut && past && di === 4 && left < 3) d.meals.Treat = { done: true, id: 'mousse' };
         if (past && [0, 2, 4].includes(di)) d.weight = Math.round((o.from - o.drop * (w * 7 + di) / 7 + (r() - 0.5) * 0.9) * 10) / 10;
         put('day', date, d);
       });
-      if (w < 4 && !(o.stops && w === 3)) {
-        const id = week[0];
-        put('checkin', id, { date: week[6], weight: Math.round((o.from - o.drop * (w + 1)) * 10) / 10, sleep: 3 + Math.round(r() * 2), energy: 3 + Math.round(r() * 2), hunger: 2 + Math.round(r() * 2), stress: 2 + Math.round(r() * 2), training: 4, note: o.notes[w] || '' });
-        if (w < 3 || o.replied) put('reply', 'checkin:' + id, { text: o.replies[w] || 'Good week. Keep it rolling.', date: addDays(week[6], 1) });
+      if (left > 0 && !(o.stops && left === 1)) {
+        const id = week[0], n = o.notes.length - left;
+        put('checkin', id, { date: week[6], weight: Math.round((o.from - o.drop * (w + 1)) * 10) / 10, sleep: 3 + Math.round(r() * 2), energy: 3 + Math.round(r() * 2), hunger: 2 + Math.round(r() * 2), stress: 2 + Math.round(r() * 2), training: 3 + Math.round(r() * 2), note: o.notes[n] || '' });
+        if (left > 1 || o.replied) put('reply', 'checkin:' + id, { text: o.replies[n] || 'Good week. Keep it rolling.', date: addDays(week[6], 1) });
       }
     }
   };
-  person('john', { seed: 7, goal: '100 kg down to 85 kg, and keep my strength', plan: 'performance', cur: 'AUD', founding: true, start: addDays(start, -3), train: true, kcal: 2700, protein: 200, effort: 0.95, food: 0.88, strong: 1, from: 100, drop: 0.6,
+  person('john', { seed: 7, goal: '100 kg down to 85 kg, and keep my strength', plan: 'performance', cur: 'AUD', founding: true, start: addDays(start, -59), earlier: addDays(start, -56), cut: true, train: true, effort: 0.93, food: 0.88, strong: 1, from: 100, drop: 0.6,
+    about: { age: 24, height: '184 cm', goalWeight: 85, city: 'Brisbane', job: 'Tradie, on site from 6 am', days: '5 a week', gym: 'Full gym', injuries: 'None', avoid: 'Beef mince', likes: 'Chocolate' }, note: 'Responds well to heavier bench work. Eats on site, so lunch has to travel.',
     notes: ['First week done. Legs are cooked.', 'Slept better this week.', 'Busy at work but got every session in.', 'Feeling strong. Can we push the bench a bit more?'], replies: ['Great start. The soreness settles by week two.', 'Sleep is where the gains happen. Keep it up.', 'That’s the standard. Next week we go again.'] });
-  person('maya', { seed: 21, goal: 'Get faster for touch footy season', plan: 'training', cur: 'AUD', founding: true, start: addDays(start, -3), train: true, effort: 0.8, food: 0, strong: 0.6, from: 66, drop: 0.05, photos: PHOTOS, replied: true, notes: ['Loved the sprints.', '', 'Missed one, had a wedding.', 'Back on it.'], replies: [] });
-  person('sam', { seed: 33, goal: 'Eat better around shift work', plan: 'nutrition', cur: 'EUR', start: addDays(start, 9), kcal: 2300, protein: 170, effort: 0, food: 0.7, strong: 1, from: 84, drop: 0.4, photos: PHOTOS, notes: ['', '', 'Night shifts were tough.', 'Easier this week. Prep helped a lot.'], replies: [] });
-  person('theo', { seed: 45, goal: 'Come back stronger after a long off-season', plan: 'performance', cur: 'EUR', status: 'due', start: addDays(start, -40), train: true, kcal: 2900, protein: 190, effort: 0.7, food: 0.5, strong: 0.9, from: 92, drop: 0.1, stops: 6, photos: PHOTOS, notes: ['Good.', 'Travelled for work.', ''], replies: [] });
-  person('nina', { seed: 3, goal: 'First proper program', plan: 'performance', cur: 'USD', founding: true, start: t, train: true, kcal: 2200, protein: 150, from: 68, fresh: true });
+  person('maya', { seed: 21, ask: 'eat', about: { age: 27, city: 'Melbourne', job: 'Nurse, rotating shifts', days: '4 a week', injuries: 'Old ankle sprain, cleared to train' }, goal: 'Get faster for touch footy season', plan: 'training', cur: 'AUD', founding: true, start: addDays(start, -3), train: true, effort: 0.8, food: 0, strong: 0.6, from: 66, drop: 0.05, photos: PHOTOS, replied: true, notes: ['Loved the sprints.', '', 'Missed one, had a wedding.', 'Back on it.'], replies: [] });
+  person('sam', { seed: 33, goal: 'Eat better around shift work', plan: 'nutrition', cur: 'EUR', start: addDays(start, 9), effort: 0, food: 0.7, strong: 1, from: 84, drop: 0.4, photos: PHOTOS, notes: ['', '', 'Night shifts were tough.', 'Easier this week. Prep helped a lot.'], replies: [] });
+  person('theo', { seed: 45, goal: 'Come back stronger after a long off-season', plan: 'performance', cur: 'EUR', status: 'due', start: addDays(start, -40), train: true, effort: 0.7, food: 0.5, strong: 0.9, from: 92, drop: 0.1, stops: 6, photos: PHOTOS, notes: ['Good.', 'Travelled for work.', ''], replies: [] });
+  person('nina', { seed: 3, goal: 'First proper program', plan: 'performance', cur: 'USD', founding: true, start: t, train: true, eats: true, from: 68, fresh: true });
   return { as: 'john', users, docs };
 }

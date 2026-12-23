@@ -15,14 +15,34 @@ export function readCells(text) {
     else cell += c;
   }
   rows.at(-1).push(cell.trim());
-  return rows.map(r => { const at = r.findIndex(Boolean); return at < 0 ? [] : r[0] === '' ? r.slice(1) : r; });
+  return tidyRows(rows);
 }
+const tidyRows = rows => rows.map(r => { const at = r.findIndex(Boolean); return at < 0 ? [] : r[0] === '' ? r.slice(1) : r; });
+
+/** The table Google Sheets also puts on the clipboard. It has the links behind the cells, which the plain text loses. */
+export function cellsFromHtml(html) {
+  const table = new DOMParser().parseFromString(html, 'text/html').querySelector('table'), rows = [];
+  if (!table) return rows;
+  for (const tr of table.rows) {
+    const cells = [];
+    for (const td of tr.cells) {
+      td.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+      const text = td.textContent.replace(/\u00a0/g, ' ').trim(), link = td.dataset.sheetsHyperlink || td.querySelector('a[href^="https://"]')?.getAttribute('href') || '';
+      cells.push(link && (!text || /watch|video|demo|▶/i.test(text)) ? link : text);
+      for (let i = 1; i < td.colSpan; i++) cells.push('');
+    }
+    rows.push(cells);
+  }
+  return rows;
+}
+/** Cells back to the plain text a spreadsheet copies, so what he pasted can be read and checked in the box. */
+export const toText = rows => rows.map(r => r.map(c => /[\t\n"]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join('\t').trimEnd()).join('\n');
 const SMALL = /^(the|a|an|and|of|for|to|in|on|with|or)$/i;
 const title = s => s.replace(/\p{L}[\p{L}'’]*/gu, (w, at) => at && SMALL.test(w) ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase());
 
 export function parseProgram(text) {
   const rows = readCells(text);
-  const program = { name: '', phases: [] };
+  const program = { name: '', phases: [], notes: [] };
   let phase = null, day = null, cols = null;
   const newPhase = (name, from, to) => { phase = { name, from, to, days: [] }; program.phases.push(phase); day = null; };
   for (const r of rows) {
@@ -48,7 +68,8 @@ export function parseProgram(text) {
       day.exercises.push({ id: uid(), tag: t ? t[1] : '', name: (t ? t[2] : a).trim(),
         sets: get(at(/sets|reps/), cols ? 99 : 1), load: get(at(/load|weight|target/), cols ? 99 : 2),
         note: get(at(/note/), 99), demo: /^https:\/\//.test(demo) ? demo : '', rest: num(get(at(/rest/), 99)) || 90 });
-    } else if (!program.name && !phase && !/^how to|^progression/i.test(a)) program.name = title(a);
+    } else if (/^(how to use|progression|note)/i.test(a)) program.notes.push(...a.replace(/^(how to use|progression|notes?)\s*:\s*/i, '').split(/(?<=\.)\s+/).filter(x => !/yellow|tap ▶/i.test(x)).map(x => x[0].toUpperCase() + x.slice(1)));
+    else if (!program.name && !phase) program.name = title(a);
   }
   program.phases = program.phases.filter(p => p.days.length);
   if (!program.name) program.name = 'New program';
@@ -56,16 +77,34 @@ export function parseProgram(text) {
   return count ? { program, days: program.phases.reduce((n, p) => n + p.days.length, 0), count } : null;
 }
 
-/** Paste the Diet Plan tab, the Recipes tab, or one after the other. `base` keeps what was already there. */
+/** Paste the Diet Plan tab, the Recipes tab or the Shopping List tab, one after the other. `base` keeps what was already there. */
 export function parseDiet(text, base) {
   const rows = readCells(text);
   const diet = base ? JSON.parse(JSON.stringify(base)) : { targets: {}, slots: [], meals: [], week: {}, tips: [] };
   const known = n => diet.meals.find(m => m.name.toLowerCase() === String(n).toLowerCase());
   const range = s => { const n = String(s).replace(/(\d),(\d{3})/g, '$1$2').match(/\d+(?:\.\d+)?/g); return n ? Math.round((+n[0] + +(n[1] && /[–—-]/.test(s) ? n[1] : n[0])) / 2 * 10) / 10 : null; };
-  let mode = '', head = null, found = 0, freshMeals = false;
+  let mode = '', head = null, found = 0, freshMeals = false, aisle = null;
+  const TICK = /^(true|false|☐|☑|✓)$/i, dollars = v => num(String(v || '').replace(/[^\d.]/g, '')) || 0;
   for (const r of rows) {
     const a = r[0] || '', low = a.toLowerCase();
-    if (!a) continue;
+    if (/^got it$/i.test(a) && /^item$/i.test(r[1] || '')) { // the shopping list, or its pantry table further down
+      if (mode !== 'pantry') { mode = 'shop'; diet.shopping = { note: diet.shopping?.note || '', groups: [], pantry: [] }; aisle = null; }
+      continue;
+    }
+    if (/^pantry staples/i.test(a)) { mode = 'pantry'; continue; }
+    if (/^cost summary/i.test(a)) { mode = 'done'; continue; }
+    if (mode === 'shop' || mode === 'pantry') {
+      const [name, buy = '', used = '', price = ''] = TICK.test(a) ? r.slice(1) : a ? r : r.slice(1);
+      if (!name || /total$/i.test(name)) continue;
+      if (!buy && !used && !price) { aisle = { name: title(name), items: [] }; diet.shopping.groups.push(aisle); continue; }
+      const item = { name, buy, used, price: dollars(price) };
+      if (mode === 'pantry') diet.shopping.pantry.push(item);
+      else { if (!aisle) { aisle = { name: 'Shopping', items: [] }; diet.shopping.groups.push(aisle); } aisle.items.push(item); }
+      found++; continue;
+    }
+    if (!a || mode === 'done') continue;
+    if (/^prices are estimates/i.test(a)) { (diet.shopping ||= { groups: [], pantry: [] }).note = a.replace(/\s*Tick items.*$/i, ''); continue; }
+    if (/^goal:/i.test(a)) { diet.name = a.split('·')[0].replace(/^goal:\s*/i, '').trim(); continue; }
     if (r[1] && low === 'slot') { mode = 'meals'; head = r.map(c => c.toLowerCase()); if (!freshMeals) { diet.meals = []; diet.slots = []; diet.week = {}; freshMeals = true; } continue; }
     if (r[1] && low === 'day') { mode = 'week'; head = r; continue; }
     if (r[1] && low === 'recipe') { mode = 'recipes'; head = r.map(c => c.toLowerCase()); continue; }
@@ -84,7 +123,8 @@ export function parseDiet(text, base) {
       if (m) { m.time = col(/time/); m.ingredients = col(/ingredient/); m.method = col(/method/); found++; }
     } else {
       const key = { calories: 'kcal', protein: 'p', carbs: 'c', fat: 'f', water: 'water' }[low];
-      if (key && range(r[1])) { diet.targets[key] = range(r[1]); found++; }
+      if (key && range(r[1])) { diet.targets[key] = range(r[1]); if (key !== 'kcal') (diet.ranges ||= {})[key] = r[1]; found++; }
+      else if (/^(expected rate|check-in rule)/.test(low)) diet.notes = [...(diet.notes || []).filter(n => n[0] !== a), [a, r[1]]];
     }
   }
   return found ? { diet, found } : null;

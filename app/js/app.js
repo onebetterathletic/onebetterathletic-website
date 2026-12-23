@@ -1,9 +1,9 @@
 // Starts the app: signs in, picks the client or coach side, and routes between screens.
 import { S, call, flush, load, logout, passwordKey, demoUser } from './api.js';
-import { on, render, route, setRenderer, toast, go, closeSheet } from './ui.js';
+import { on, render, route, setRenderer, sheet, toast, go, closeSheet } from './ui.js';
 import { $, html, icon, firstName } from './util.js';
 import { clientScreen, clientTabs } from './client.js';
-import { coachScreen, coachTabs } from './coach.js';
+import { coachScreen, coachSide, coachTabs } from './coach.js';
 import { workoutScreen, startTicking } from './workout.js';
 
 const app = $('#app');
@@ -15,7 +15,7 @@ setRenderer(() => {
   if (page === 'join' && !S.demo) return paint(joinScreen(a), 'door');
   if (status === 'loading') return;
   if (status === 'offline') return paint(html`<main class="door-in"><h1>No connection</h1><p>Check your signal, then try again.</p><button class="btn" data-do="retry">Try again</button></main>`, 'door');
-  if (page === 'setup') return paint(setupScreen(), 'door');
+  if (page === 'setup') return paint(setupScreen(a), 'door');
   if (status === 'login') return paint(loginScreen(), 'door');
   const coach = S.me.role === 'coach';
   document.body.classList.toggle('is-coach', coach);
@@ -25,8 +25,8 @@ setRenderer(() => {
   const body = coach ? coachScreen(route()) : clientScreen(route());
   paint(html`${S.demo ? demoBar() : ''}<div class="shell">
     <main id="main" tabindex="-1">${S.offline ? html`<p class="offline">No signal. Everything you log is saved on this phone and sent when you’re back.</p>` : ''}${body}</main>
-    <nav class="tabs" aria-label="Main">${coach ? html`<img class="tabs-logo" src="/assets/oba-horizontal_on-dark.svg" alt="One Better Athletic">` : ''}${tabs.map(t => html`<a href="#/${t.id}" id="tab-${t.id}" ${t.id === here ? 'aria-current=page' : ''}>${icon(t.icon)}<span>${t.label}</span>${t.badge ? html`<em>${t.badge}</em>` : ''}</a>`)}
-    ${coach && !S.demo ? html`<button class="tabs-out" data-do="signOut">Sign out</button>` : ''}</nav></div>`, coach ? 'coach' : 'client');
+    <nav class="tabs" aria-label="Main">${coach ? html`<img class="tabs-logo" src="/assets/oba-horizontal_on-dark.svg" alt="One Better Athletic">` : ''}${tabs.map(t => html`<a href="#/${t.id}" id="tab-${t.id}" ${t.id === here ? 'aria-current=page' : ''}>${icon(t.icon)}<span>${t.label}</span>${t.locked ? html`<i class="tab-lock">${icon('lock')}<span class="sr">Not in your plan</span></i>` : ''}${t.badge ? html`<em>${t.badge}</em>` : ''}</a>`)}
+    ${coach ? coachSide(route()) : ''}${coach && !S.demo ? html`<button class="tabs-out" data-do="signOut">Sign out</button>` : ''}</nav></div>`, coach ? 'coach' : 'client');
 });
 
 const demoBar = () => html`<div class="demo"><span>Demo<i>, made-up people</i></span><label class="sr" for="demo-as">View as</label><select id="demo-as" data-change="demoAs">${demoUser.list().map(u => html`<option value="${u.id}" ${u.id === demoUser.id ? 'selected' : ''}>${u.role === 'coach' ? 'Coach view (you)' : `Client: ${firstName(u.name)}${u.id === 'nina' ? ' · day one' : ''}`}</option>`)}</select></div>`;
@@ -50,8 +50,8 @@ function joinScreen(token) {
     <p id="jn-hint" class="small muted">At least 10 characters. Three random words works well.</p>
     <button class="btn">Start</button></form>`);
 }
-const setupScreen = () => door('Coach setup', 'This makes your coach login. It only works once.', html`<form data-submit="setup" class="stack">
-  <label>Setup code<input name="code" autocomplete="off" required></label><label>Your name<input name="name" value="Calum Gahan" required></label>
+const setupScreen = code => door('Welcome, coach.', 'Choose your login. You only do this once, and only you can see your password.', html`<form data-submit="setup" class="stack">
+  ${code ? html`<input type="hidden" name="code" value="${code}">` : html`<label>Setup code<input name="code" autocomplete="off" required></label>`}<label>Your name<input name="name" value="Calum Gahan" required></label>
   <label>Email<input name="email" type="email" autocomplete="username" required></label>
   <label>Password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><p class="small muted">At least 12 characters, and not one you use anywhere else.</p>
   <button class="btn">Create my login</button></form>`);
@@ -63,6 +63,8 @@ on({
   async join(f) { await call('POST', '/join/' + invite.token, { key: await passwordKey(invite.email, f.password.value) }); history.replaceState(null, '', '#/today'); await start(); },
   async setup(f) { const email = f.email.value; await call('POST', '/setup', { code: f.code.value.trim(), name: f.name.value, email, key: await passwordKey(email, f.password.value) }); history.replaceState(null, '', '#/clients'); await start(); },
   async signOut() { await flush(); if (S.pending) throw new Error('Some of what you logged hasn’t been sent yet. Get back online first, then sign out.'); await logout(); S.me = null; S.docs = []; status = 'login'; closeSheet(); history.replaceState(null, '', '#/'); render(); },
+  askPassword() { sheet('Change my password', html`<form data-submit="savePassword" class="stack"><input type="hidden" autocomplete="username" value="${S.me.email}"><label>Password now<input name="old" type="password" autocomplete="current-password" required></label><label>New password<input name="next" type="password" autocomplete="new-password" minlength="10" required><small>At least 10 characters. Three random words works well.</small></label><button class="btn">Change it</button></form>`); },
+  async savePassword(f) { const e = S.me.email; await call('POST', '/password', { old: await passwordKey(e, f.old.value), key: await passwordKey(e, f.next.value) }); closeSheet(); toast('Password changed. Other phones and computers are signed out'); },
   async demoAs(el) { demoUser.set(el.value); history.replaceState(null, '', '#/'); await start(); scrollTo(0, 0); },
   async demoReset() { demoUser.reset(); localStorage.removeItem('oba:active'); localStorage.removeItem('oba:setup'); closeSheet(); await start(); toast('Demo is back to the start.'); },
 });

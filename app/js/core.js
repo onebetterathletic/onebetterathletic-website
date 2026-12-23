@@ -2,20 +2,34 @@
 // Runs on the server (Cloudflare Pages Function + D1) and in the browser demo
 // (localStorage), so both behave the same way. No imports, no platform calls.
 
-export const PLANS = {
-  training: { name: 'Training Only', train: true, eat: false, whatsapp: false,
-    price: { AUD: 229, EUR: 149, USD: 179 },
-    includes: ['12-week program in three 4-week blocks', 'Demo for every exercise', 'Weekly check-ins'] },
-  performance: { name: 'Athlete Performance', train: true, eat: true, whatsapp: true,
-    price: { AUD: 349, EUR: 249, USD: 299 },
-    includes: ['Season-aware program, updated monthly', 'Calorie and macro targets', 'Meal plan, recipes and shopping list', 'Weekly check-ins', 'WhatsApp access, replies within 24h on weekdays'] },
-  nutrition: { name: 'Nutrition Only', train: false, eat: true, whatsapp: false,
-    price: { AUD: 299, EUR: 179, USD: 249 },
-    includes: ['Calorie and macro targets', 'Meal plan and recipes', 'Weekly shopping list', 'Weekly check-ins'] },
-  elite: { name: '1-on-1 Elite', train: true, eat: true, whatsapp: true,
-    price: { AUD: 699, EUR: 449, USD: 599 },
-    includes: ['Everything in Athlete Performance', 'Weekly 30-minute video call', 'Weekly program changes', 'Video form checks', 'Same-day WhatsApp replies'] },
+/** Everything a plan can open up. Calum can change which plan gets what in Settings. */
+export const FEATURES = {
+  train: 'Training program', eat: 'Meal plan, recipes and shopping list', checkin: 'Weekly check-in',
+  notes: 'Replies to workout notes', whatsapp: 'WhatsApp with Calum', call: 'Weekly video call',
 };
+const WEEKLY = 'once a week, on your check-in';
+export const PLANS = {
+  training: { name: 'Training Only', price: { AUD: 229, EUR: 149, USD: 179 }, can: ['train', 'checkin'], replies: WEEKLY,
+    includes: [['train', '12-week program in three 4-week blocks'], ['train', 'A video for every exercise'], ['checkin', 'Weekly check-in, answered by Calum']] },
+  performance: { name: 'Athlete Performance', price: { AUD: 349, EUR: 249, USD: 299 }, can: ['train', 'eat', 'checkin', 'notes', 'whatsapp'], replies: 'within 24 hours on weekdays',
+    includes: [['train', 'Season-aware program, updated monthly'], ['train', 'A video for every exercise'], ['eat', 'Calorie and macro targets'], ['eat', 'Meal plan, recipes and shopping list'], ['checkin', 'Weekly check-in, answered by Calum'], ['notes', 'Replies to your workout notes'], ['whatsapp', 'WhatsApp with Calum']] },
+  nutrition: { name: 'Nutrition Only', price: { AUD: 299, EUR: 179, USD: 249 }, can: ['eat', 'checkin'], replies: WEEKLY,
+    includes: [['eat', 'Calorie and macro targets'], ['eat', 'Meal plan and recipes'], ['eat', 'Weekly shopping list'], ['checkin', 'Weekly check-in, answered by Calum']] },
+  elite: { name: '1-on-1 Elite', price: { AUD: 699, EUR: 449, USD: 599 }, can: ['train', 'eat', 'checkin', 'notes', 'whatsapp', 'call'], replies: 'the same day',
+    includes: [['train', 'Weekly program changes'], ['train', 'Video form checks'], ['eat', 'Meal plan, recipes and shopping list'], ['checkin', 'Weekly check-in, answered by Calum'], ['notes', 'Replies to your workout notes'], ['whatsapp', 'WhatsApp with Calum'], ['call', 'Weekly 30-minute video call']] },
+};
+/** One client's plan with what it opens up. `shared.plans` holds anything Calum has changed. */
+export function planWith(m, shared) {
+  const key = PLANS[m?.plan] ? m.plan : 'training', base = PLANS[key], set = shared?.plans?.[key] || {}, on = Array.isArray(set.can) ? set.can : base.can;
+  const extra = Object.keys(FEATURES).filter(k => on.includes(k) && !base.can.includes(k)).map(k => FEATURES[k]);
+  return { ...base, key, can: Object.fromEntries(Object.keys(FEATURES).map(k => [k, on.includes(k)])), replies: set.replies || base.replies,
+    includes: [...base.includes.filter(([k]) => on.includes(k)).map(x => x[1]), ...extra] };
+}
+/** The cheapest plan that opens `feature` and keeps what they already have. */
+export function planThatHas(feature, now, shared) {
+  const all = Object.keys(PLANS).map(k => planWith({ plan: k }, shared)).filter(p => p.can[feature] && p.key !== now.key).sort((a, b) => a.price.AUD - b.price.AUD);
+  return all.find(p => Object.keys(now.can).every(k => !now.can[k] || p.can[k])) || all[0] || null;
+}
 
 // kind: who may write it. Clients only ever read or write their own records.
 const KINDS = {
@@ -23,14 +37,18 @@ const KINDS = {
   log: 'client',         // one workout, id = date
   day: 'client',         // meals, water, sleep, weight, id = date
   checkin: 'client',     // weekly check-in, id = the Monday of that week
+  ask: 'client',         // asked for something outside their plan, id = the feature
   reply: 'coach',        // coach reply, id = log:<date> or checkin:<date>
   program: 'coach',
-  diet: 'coach',
+  pastprogram: 'coach',  // a program they've moved on from, id = start date and program id
+  diet: 'coach',         // targets, meals, week, recipes, shopping list
   membership: 'coach',
-  profile: 'coach',      // goal, start weight
+  profile: 'coach',      // goal, start weight, about them
   private: 'coach-only', // coach's own notes, never sent to the client
   template: 'coach-only',
+  shared: 'coach-only',  // exercise videos, WhatsApp number, billing link: one copy, every client reads it
 };
+const OWN = ['template', 'shared']; // kept on the coach's own record
 /** Starting photos every client adds before their program begins. Stored apart from everything else and only sent one at a time. */
 export const PHOTOS = ['front', 'side', 'back'];
 const PHOTO = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -46,6 +64,22 @@ const fail = (status, message) => { throw new ApiError(status, message); };
 const publicUser = u => ({ id: u.id, name: u.name, email: u.email, role: u.role, status: u.status, joined: u.joined, lastSeen: u.lastSeen });
 const membershipOf = docs => (docs.find(d => d.kind === 'membership') || {}).data;
 
+/** Why a client is locked out, or '' when they're fine. A missed payment locks by itself unless the coach keeps access on. */
+export function lockReason(m, today) {
+  if (!m || m.access === 'open') return '';
+  if (m.access === 'locked') return 'coach';
+  if (m.status === 'due') return 'payment';
+  return m.status === 'ended' || (m.status === 'ending' && m.ends && m.ends < today) ? 'ended' : '';
+}
+/** Stripe's word wins over what was typed in, except when the coach has paused someone. */
+function withBilling(user, docs, bills) {
+  const m = membershipOf(docs);
+  if (!m || m.status === 'paused') return docs;
+  const email = String(m.payEmail || user.email).trim().toLowerCase();
+  const b = bills.filter(x => x.email === email).sort((x, y) => (y.status === 'active') - (x.status === 'active') || y.at - x.at)[0];
+  return b ? docs.map(d => d.kind === 'membership' ? { ...d, data: { ...d.data, status: b.status, ends: b.ends || null, next: b.next || null, stripe: true } } : d) : docs;
+}
+
 function daysAgo(today, n) {
   const d = new Date(today + 'T12:00:00Z');
   d.setUTCDate(d.getUTCDate() - n);
@@ -53,7 +87,7 @@ function daysAgo(today, n) {
 }
 
 /**
- * store: { users(), user(id), saveUser(u), removeUser(id), docs(ownerId) (everything except photo images), doc(ownerId, kind, id), put(ownerId, kind, id, data), del(ownerId, kind, id) }
+ * store: { bills() (what Stripe last told us, one per customer), users(), user(id), saveUser(u), removeUser(id), docs(ownerId) (everything except photo images), doc(ownerId, kind, id), put(ownerId, kind, id, data), del(ownerId, kind, id) }
  * me: the signed-in user record
  */
 export async function handle(store, me, method, path, body, today) {
@@ -62,22 +96,23 @@ export async function handle(store, me, method, path, body, today) {
   const [root, a, b] = path.split('/').filter(Boolean);
 
   if (method === 'GET' && root === 'state') {
-    if (!coach) return clientState(store, me);
+    if (!coach) return clientState(store, me, today);
+    const bills = await store.bills();
     const users = (await store.users()).filter(u => u.role === 'client');
     const from = daysAgo(today, 35);
     const clients = await Promise.all(users.map(async u => {
       const docs = (await store.docs(u.id)).filter(d => !['log', 'day'].includes(d.kind) || d.id >= from);
-      return { user: publicUser(u), docs };
+      return { user: publicUser(u), docs: withBilling(u, docs, bills) };
     }));
-    const templates = (await store.docs(me.id)).filter(d => d.kind === 'template');
-    return { me: publicUser(me), clients, templates };
+    const own = await store.docs(me.id);
+    return { me: publicUser(me), clients, templates: own.filter(d => d.kind === 'template'), shared: sharedOf(own) };
   }
 
   if (method === 'GET' && root === 'client') {
     if (!coach) fail(403, 'Coach only.');
     const u = await store.user(a);
     if (!u || u.role !== 'client') fail(404, 'Client not found.');
-    return { user: publicUser(u), docs: await store.docs(u.id) };
+    return { user: publicUser(u), docs: withBilling(u, await store.docs(u.id), await store.bills()) };
   }
 
   if (method === 'PUT' && root === 'doc') {
@@ -88,7 +123,7 @@ export async function handle(store, me, method, path, body, today) {
     if (JSON.stringify(data).length > MAX_BYTES) fail(413, 'That is too big to save.');
     let owner = me.id;
     if (coach) {
-      if (kind !== 'template') {
+      if (!OWN.includes(kind)) {
         const u = await store.user(body.client);
         if (!u || u.role !== 'client') fail(404, 'Client not found.');
         if (rule === 'client') fail(403, 'Only the client can change this.');
@@ -96,8 +131,8 @@ export async function handle(store, me, method, path, body, today) {
       }
     } else {
       if (rule !== 'client') fail(403, 'Only your coach can change this.');
-      const m = membershipOf(await store.docs(me.id));
-      if (m && m.locked) fail(403, 'Your access is paused.');
+      const can = await mustBeOpen(store, me, today), need = { log: 'train', checkin: 'checkin' }[kind];
+      if (need && !can[need]) fail(403, 'That isn’t part of your plan.');
     }
     await store.put(owner, kind, id, data);
     return { ok: true };
@@ -121,8 +156,7 @@ export async function handle(store, me, method, path, body, today) {
     if (coach) fail(403, 'Only the client can change this.');
     if (method === 'DELETE') { await store.del(owner, 'photo', view); await store.del(owner, 'photo-added', view); return { ok: true }; }
     if (method === 'PUT') {
-      const m = membershipOf(await store.docs(owner));
-      if (m && m.locked) fail(403, 'Your access is paused.');
+      await mustBeOpen(store, me, today);
       const image = body && body.image;
       if (typeof image !== 'string' || image.length > MAX_PHOTO || !PHOTO.test(image)) fail(400, 'That photo could not be used. Try another one.');
       const profile = (await store.docs(owner)).find(d => d.kind === 'profile');
@@ -161,10 +195,19 @@ export async function handle(store, me, method, path, body, today) {
   fail(404, 'Not found.');
 }
 
-async function clientState(store, me) {
-  const all = (await store.docs(me.id)).filter(d => d.kind === 'photo-added' || (KINDS[d.kind] && KINDS[d.kind] !== 'coach-only'));
-  const m = membershipOf(all);
-  // A locked client still sees their membership so they can sort it out, and nothing else.
-  const docs = m && m.locked ? all.filter(d => ['membership', 'settings'].includes(d.kind)) : all;
-  return { me: publicUser(me), docs, locked: !!(m && m.locked) };
+const sharedOf = docs => (docs.find(d => d.kind === 'shared') || {}).data || {};
+const coachShared = async store => { const coach = (await store.users()).find(u => u.role === 'coach'); return coach ? sharedOf(await store.docs(coach.id)) : {}; };
+/** Stops a locked client, and hands back what their plan lets them do. */
+async function mustBeOpen(store, me, today) {
+  const m = membershipOf(withBilling(me, await store.docs(me.id), await store.bills()));
+  if (lockReason(m, today)) fail(403, 'Your access is paused.');
+  return planWith(m, await coachShared(store)).can;
+}
+async function clientState(store, me, today) {
+  const mine = withBilling(me, await store.docs(me.id), await store.bills());
+  const all = mine.filter(d => d.kind === 'photo-added' || (KINDS[d.kind] && KINDS[d.kind] !== 'coach-only'));
+  const m = membershipOf(all), locked = lockReason(m, today), { videos = {}, whatsapp = '', billing = '', plans = {} } = await coachShared(store), can = planWith(m, { plans }).can;
+  // Locked clients see their membership so they can sort it out, and nothing else. Everyone else gets what their plan covers.
+  const docs = locked ? all.filter(d => ['membership', 'settings'].includes(d.kind)) : all.filter(d => (can.train || !['program', 'pastprogram'].includes(d.kind)) && (can.eat || d.kind !== 'diet'));
+  return { me: publicUser(me), docs, locked, shared: locked ? { billing, plans } : { videos: can.train ? videos : {}, whatsapp: can.whatsapp ? whatsapp : '', billing, plans } };
 }

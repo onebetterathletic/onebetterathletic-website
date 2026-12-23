@@ -53,5 +53,51 @@ export function shopping(diet) {
   return [...items.values()].map(x => ({ key: x.key, meals: x.meals, text: !x.n ? x.rest : x.unit === 'g' && x.n >= 1000 ? `${tidyNumber(x.n / 1000)} kg ${x.rest}` : x.unit === 'ml' && x.n >= 1000 ? `${tidyNumber(x.n / 1000)} L ${x.rest}`
     : x.unit === '' || x.unit === 'x' ? `${tidyNumber(x.n)} x ${x.rest}` : `${tidyNumber(x.n)} ${x.n > 1 ? PLURAL[x.unit] || x.unit : x.unit} ${x.rest}` }));
 }
+const AISLES = [
+  ['Meat & fish', /chicken|beef|steak|mince|pork|lamb|turkey|ham\b|bacon|salmon|tuna|fish|barramundi|prawn|egg/i], ['Frozen', /frozen/i],
+  ['Pantry', /peanut butter|oil|sauce|honey|salt|pepper|spice|seasoning|whey|protein powder|cocoa|chocolate|stock|vinegar|mayo|salsa|jam|syrup|nuts|almond|oats|tin/i],
+  ['Dairy', /milk|yoghurt|yogurt|cheese|butter|cream|feta/i], ['Bread, rice & pasta', /bread|sourdough|wrap|tortilla|rice|pasta|noodle|oat|bagel|roll|crispbread|couscous/i], ['Fruit & veg', /./]];
+/** The week's shopping by aisle. Uses the list Calum wrote when there is one, and otherwise adds it up from the meals. */
+export function shoppingList(diet) {
+  if (diet.shopping?.groups?.length) {
+    const read = g => g.items.map(i => ({ key: i.name.toLowerCase(), ...i }));
+    return { note: diet.shopping.note || '', groups: diet.shopping.groups.map(g => ({ name: g.name, items: read(g) })), pantry: read({ items: diet.shopping.pantry || [] }), written: true };
+  }
+  const all = shopping(diet).map(x => ({ key: x.key, name: x.text, buy: '', used: x.meals.join(', '), aisle: AISLES.find(a => a[1].test(x.key))[0] }));
+  return { note: '', groups: ['Meat & fish', 'Dairy', 'Fruit & veg', 'Frozen', 'Bread, rice & pasta', 'Pantry'].map(name => ({ name, items: all.filter(x => x.aisle === name) })).filter(g => g.items.length), pantry: [], written: false };
+}
+export const cost = items => sum(items.map(i => +i.price || 0));
+
+const many = w => /(s|x|ch|sh)$/i.test(w) ? w : /[^aeiou]y$/i.test(w) ? w.slice(0, -1) + 'ies' : /ato$/i.test(w) ? w + 'es' : w + 's';
+const pretty = n => { const whole = Math.floor(n + 1e-6), part = Object.keys(FRACTION).find(k => Math.abs(n - whole - FRACTION[k]) < 0.02); return part ? (whole || '') + part : tidyNumber(n); };
+/** One ingredient line for `k` serves: "½ red capsicum" for 4 is "2 red capsicums". */
+export function scaleLine(line, k) {
+  if (k === 1) return line;
+  const at = line.indexOf('('), main = (at < 0 ? line : line.slice(0, at)).trim(), after = at < 0 ? '' : line.slice(at);
+  const x = readIngredient(main), m = main.match(/^(?:\d+(?:\.\d+)?)?\s*[½¼¾⅓⅔]?/)[0];
+  const inside = after.replace(/(\d+(?:\.\d+)?|[½¼¾⅓⅔])(\s*)([a-z]*)/gi, (all, n, gap, word) => { const v = (FRACTION[n] || +n) * k; return pretty(v) + gap + (word in PLURAL && v > 1 ? PLURAL[word] : word); }).replace(/\ba small handful/i, `${k} small handfuls`);
+  if (!m.trim()) return line;
+  const n = (parseFloat(m) || 0) + (FRACTION[m.trim().slice(-1)] || 0), v = n * k;
+  let rest = main.slice(m.length).trim();
+  if (x.unit && x.unit !== 'x') { const unit = rest.split(' ')[0]; rest = [v > 1 ? PLURAL[unit.toLowerCase()] || unit : unit, ...rest.split(' ').slice(1)].join(' '); }
+  else if (!x.unit && n <= 1 && v > 1) { const [name, ...more] = rest.split(','); const w = name.split(' '); w[w.length - 1] = many(w.at(-1)); rest = [w.join(' '), ...more].join(','); }
+  return `${pretty(v)} ${rest}${inside ? ' ' + inside : ''}`;
+}
 export const lines = t => String(t || '').split('\n').map(s => s.trim()).filter(Boolean);
 export const weekDates = weekOf;
+
+/* Foods and seasonings a recipe can mention. Used to catch a step that needs something the ingredients never listed. */
+const FOODS = ['almond', 'apple', 'avocado', 'bacon', 'banana', 'basil', 'beans', 'beef', 'berries', 'bread', 'broccoli', 'broccolini', 'butter', 'capsicum', 'carrot', 'cheese', 'chicken', 'chilli', 'chocolate', 'cinnamon', 'cocoa', 'coriander', 'corn', 'cream', 'cucumber', 'curry', 'egg', 'fajita seasoning', 'flour', 'garlic', 'ginger', 'ham', 'honey', 'hot sauce', 'lemon', 'lettuce', 'lime', 'mango', 'mayonnaise', 'milk', 'mince', 'mushroom', 'mustard', 'noodle', 'oats', 'oil', 'onion', 'paprika', 'parmesan', 'parsley', 'pasta', 'peanut butter', 'peas', 'pepper', 'pork', 'potato', 'prawn', 'rice', 'salad', 'salmon', 'salsa', 'salt', 'sesame', 'sourdough', 'soy sauce', 'spinach', 'steak', 'stock', 'sugar', 'sweet chilli', 'tomato', 'tortilla', 'tuna', 'turkey', 'vinegar', 'whey', 'yoghurt'];
+const FILLER = /^(plain|low|light|lean|large|small|medium|grated|shaved|skinless|frozen|fresh|mixed|uncooked|cooked|about|skin|optional|handful|from|tins?|trimmed|such|dried|reduced|wholemeal|scoops?|pinch|tbsp|tsp|slices?|cups?|bunch|cloves?|springwater|fillets?|with|baby|bagged|dairy|squares|chopped|diced|sliced|brown|white|black|green|half|your|choice)$/;
+const singular = w => w.replace(/ies$/, 'y').replace(/(o)es$/, '$1').replace(/s$/, '');
+/** Slips in a recipe: listed but never used, or used but never listed. */
+export function recipeGaps(m) {
+  const list = lines(m.ingredients), how = String(m.method || '').toLowerCase(), have = String(m.ingredients || '').toLowerCase(), out = [];
+  if (!list.length || !how.trim()) return list.length ? ['No method yet'] : ['No ingredients yet'];
+  for (const l of list) {
+    const words = (l.toLowerCase().split('(')[0].match(/\p{L}{3,}/gu) || []).filter(w => !FILLER.test(w));
+    if (words.length && !words.some(w => how.includes(w) || how.includes(singular(w)))) out.push(`“${l}” is never used in the method`);
+  }
+  for (const f of FOODS) if (new RegExp(`\\b${f}`).test(how) && !have.includes(f) && !(f === 'pepper' && /pepper/.test(have))) out.push(`The method uses ${f}, but it isn’t in the ingredients`);
+  return out;
+}

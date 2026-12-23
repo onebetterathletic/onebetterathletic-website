@@ -7,7 +7,7 @@ const CACHE = 'oba:cache', OUTBOX = 'oba:outbox';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked: the server copy still saves */ } };
 
-export const S = { demo: false, me: null, docs: [], locked: false, clients: [], templates: [], offline: false, pending: 0 };
+export const S = { demo: false, me: null, docs: [], locked: '', clients: [], templates: [], shared: {}, offline: false, pending: 0 };
 
 export class Fail extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
@@ -39,7 +39,7 @@ export async function load() {
   try {
     apply(await call('GET', '/state'));
     S.offline = false;
-    if (!S.demo && S.me.role === 'client') write(CACHE, { me: S.me, docs: S.docs, locked: S.locked });
+    if (!S.demo && S.me.role === 'client') write(CACHE, { me: S.me, docs: S.docs, locked: S.locked, shared: S.shared });
     flush();
     return 'ok';
   } catch (e) {
@@ -52,7 +52,7 @@ export async function load() {
   }
 }
 function apply(s) {
-  S.me = s.me; S.locked = !!s.locked;
+  S.me = s.me; S.locked = s.locked || ''; S.shared = s.shared || {};
   S.docs = s.docs || []; S.clients = s.clients || []; S.templates = s.templates || [];
   for (const p of outbox()) if (p.me === S.me.id) setLocal(S.docs, p.kind, p.id, p.data);
 }
@@ -70,7 +70,7 @@ const outbox = () => S.demo ? [] : read(OUTBOX, []);
 export function save(kind, id, data) {
   setLocal(S.docs, kind, id, data);
   if (S.demo) { demoCall('PUT', '/doc', { kind, id, data }).catch(console.error); return; }
-  write(CACHE, { me: S.me, docs: S.docs, locked: S.locked });
+  write(CACHE, { me: S.me, docs: S.docs, locked: S.locked, shared: S.shared });
   const q = outbox().filter(p => !(p.kind === kind && p.id === id));
   q.push({ me: S.me.id, kind, id, data, n: Date.now() + Math.random() });
   write(OUTBOX, q); S.pending = q.length;
@@ -100,6 +100,12 @@ addEventListener('pagehide', flush);
 export async function coachSave(client, kind, id, data) {
   await call('PUT', '/doc', { client: client.user.id, kind, id, data });
   setLocal(client.docs, kind, id, data);
+}
+/** One copy for every client: exercise videos, WhatsApp number, billing link. */
+export async function saveShared(change) {
+  const data = { ...S.shared, ...change };
+  await call('PUT', '/doc', { kind: 'shared', id: 'main', data });
+  S.shared = data;
 }
 export async function logout() {
   await flush();

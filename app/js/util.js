@@ -63,7 +63,8 @@ const P = {
   scale: '<path d="M4 5h16v15H4zM8.5 9.5a5 5 0 0 1 7 0L12 13z"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.010M4 12h.010M4 18h.010"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>', lock: '<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
-  note: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  note: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
 };
 export const icon = (name, cls = '') => new Safe(`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`);
 export const firstName = n => String(n || '').split(' ')[0];
