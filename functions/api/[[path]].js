@@ -59,8 +59,8 @@ function d1Store(db) {
       await db.batch(['docs WHERE owner_id', 'sessions WHERE user_id', 'invites WHERE user_id', 'users WHERE id']
         .map(t => db.prepare(`DELETE FROM ${t} = ?`).bind(id)));
     },
-    async docs(owner) {
-      const { results } = await db.prepare("SELECT kind, id, data, updated FROM docs WHERE owner_id = ? AND kind != 'photo'").bind(owner).all();
+    async docs(owner, from = '') {
+      const { results } = await db.prepare("SELECT kind, id, data, updated FROM docs WHERE owner_id = ? AND kind != 'photo' AND (kind NOT IN ('log', 'day') OR id >= ?)").bind(owner, from).all();
       return results.map(r => ({ kind: r.kind, id: r.id, data: JSON.parse(r.data), updated: r.updated }));
     },
     async doc(owner, kind, id) {

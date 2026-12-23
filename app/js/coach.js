@@ -213,7 +213,7 @@ on({
     const id = el.dataset.id, { ended, ...p } = clone(docs(find(id), 'pastprogram').map(d => d.data).sort((a, b) => b.start.localeCompare(a.start))[+el.dataset.i]);
     fresh = true; draft = { key: 'program:' + id, kind: 'program', id, program: { ...p, pid: uid(), start: nextStart(find(id)) }, phase: 0, dirty: true }; go('#/program/' + id);
   },
-  pasteProgram(f) { const r = parseProgram(f.text.value); if (!r) throw new Error('No exercises found in that. Copy the rows with the day headings and exercises, then try again.'); draft.program = { ...r.program, pid: uid(), start: startFor() }; draft.phase = 0; redo(); scrollTo(0, 0); toast(`Found ${r.count} exercises over ${r.days} days. Check them, then save.`); },
+  pasteProgram(f) { const r = parseProgram(f.text.value); if (!r) throw new Error('No exercises found in that. Copy the rows with the day headings and exercises, then try again.'); draft.program = { ...r.program, pid: uid(), start: startFor() }; draft.phase = 0; redo(); scrollTo(0, 0); toast(`Found ${r.count} exercises over ${r.days} ${r.days === 1 ? 'day' : 'days'}. Check them, then save.`); },
   blankProgram() { draft.program = { pid: uid(), name: 'New program', start: startFor(), phases: [{ name: 'Block 1', from: 1, to: 4, days: [blankDay(1)] }] }; redo(); },
   useSource(el) { const [k, id] = el.dataset.k.split(':'); draft.program = { ...clone(k === 't' ? S.templates.find(t => t.id === id).data : k === 's' ? STARTER_PROGRAMS.find(t => t.id === id).make() : doc(find(id), 'program')), pid: uid(), start: startFor() }; draft.phase = 0; redo(); scrollTo(0, 0); },
   replaceProgram() { draft.program = null; redo(); scrollTo(0, 0); },

@@ -87,7 +87,7 @@ function daysAgo(today, n) {
 }
 
 /**
- * store: { bills() (what Stripe last told us, one per customer), users(), user(id), saveUser(u), removeUser(id), docs(ownerId) (everything except photo images), doc(ownerId, kind, id), put(ownerId, kind, id, data), del(ownerId, kind, id) }
+ * store: { bills() (what Stripe last told us, one per customer), users(), user(id), saveUser(u), removeUser(id), docs(ownerId, from) (everything except photo images; with `from`, only workouts and days since that date), doc(ownerId, kind, id), put(ownerId, kind, id, data), del(ownerId, kind, id) }
  * me: the signed-in user record
  */
 export async function handle(store, me, method, path, body, today) {
@@ -101,7 +101,7 @@ export async function handle(store, me, method, path, body, today) {
     const users = (await store.users()).filter(u => u.role === 'client');
     const from = daysAgo(today, 35);
     const clients = await Promise.all(users.map(async u => {
-      const docs = (await store.docs(u.id)).filter(d => !['log', 'day'].includes(d.kind) || d.id >= from);
+      const docs = await store.docs(u.id, from);
       return { user: publicUser(u), docs: withBilling(u, docs, bills) };
     }));
     const own = await store.docs(me.id);
@@ -159,7 +159,7 @@ export async function handle(store, me, method, path, body, today) {
       await mustBeOpen(store, me, today);
       const image = body && body.image;
       if (typeof image !== 'string' || image.length > MAX_PHOTO || !PHOTO.test(image)) fail(400, 'That photo could not be used. Try another one.');
-      const profile = (await store.docs(owner)).find(d => d.kind === 'profile');
+      const profile = await store.doc(owner, 'profile', 'main');
       if (profile && profile.data.noPhotos) fail(403, 'You don’t need to add photos.');
       if (body.consent !== true) fail(400, 'Please tick the box first.');
       await store.put(owner, 'photo', view, { image });
@@ -195,11 +195,11 @@ export async function handle(store, me, method, path, body, today) {
   fail(404, 'Not found.');
 }
 
-const sharedOf = docs => (docs.find(d => d.kind === 'shared') || {}).data || {};
-const coachShared = async store => { const coach = (await store.users()).find(u => u.role === 'coach'); return coach ? sharedOf(await store.docs(coach.id)) : {}; };
+const sharedOf = docs => (docs.find(d => d && d.kind === 'shared') || {}).data || {};
+const coachShared = async store => { const coach = (await store.users()).find(u => u.role === 'coach'); return coach ? sharedOf([await store.doc(coach.id, 'shared', 'main')]) : {}; };
 /** Stops a locked client, and hands back what their plan lets them do. */
 async function mustBeOpen(store, me, today) {
-  const m = membershipOf(withBilling(me, await store.docs(me.id), await store.bills()));
+  const m = membershipOf(withBilling(me, [await store.doc(me.id, 'membership', 'main')].filter(Boolean), await store.bills()));
   if (lockReason(m, today)) fail(403, 'Your access is paused.');
   return planWith(m, await coachShared(store)).can;
 }

@@ -26,7 +26,7 @@ const store = {
   user: async id => clone(data().users.find(u => u.id === id) || null),
   async saveUser(u) { Object.assign(data().users.find(x => x.id === u.id), u); persist(); },
   async removeUser(id) { const d = data(); d.users = d.users.filter(u => u.id !== id); delete d.docs[id]; persist(); },
-  docs: async o => clone((data().docs[o] || []).filter(d => d.kind !== 'photo')),
+  docs: async (o, from = '') => clone((data().docs[o] || []).filter(d => d.kind !== 'photo' && (!['log', 'day'].includes(d.kind) || d.id >= from))),
   doc: async (o, k, i) => clone((data().docs[o] || []).find(d => d.kind === k && d.id === i) || null),
   async put(o, kind, id, value) {
     const list = data().docs[o] ||= [];
