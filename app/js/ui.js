@@ -1,0 +1,124 @@
+// Shared screen plumbing: actions, sheets, toasts, charts and small pieces.
+import { $, html, icon, nice, clamp, diffDays } from './util.js';
+
+const actions = {};
+export const on = map => Object.assign(actions, map);
+let renderer = () => {};
+export const setRenderer = fn => { renderer = fn; };
+export function render() {
+  const id = document.activeElement?.id, y = scrollY;
+  renderer();
+  scrollTo(0, y);
+  const now = $('.weeks [aria-pressed=true]');
+  if (now) now.parentElement.scrollLeft = now.offsetLeft - now.parentElement.clientWidth / 2 + now.offsetWidth / 2;
+  if (id) document.getElementById(id)?.focus({ preventScroll: true });
+}
+export const go = hash => { if (location.hash === hash) render(); else location.hash = hash; };
+export const route = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+
+async function run(name, el, ev) {
+  const fn = actions[name];
+  if (!fn) return;
+  try { await fn(el, ev); } catch (e) { console.error(e); toast(e.message || 'Something went wrong.'); }
+}
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-do]');
+  if (el && !el.disabled) run(el.dataset.do, el, ev);
+});
+document.addEventListener('submit', async ev => {
+  const f = ev.target.closest('form[data-submit]');
+  if (!f) return;
+  ev.preventDefault();
+  const b = $('button:not([type=button])', f);
+  if (b) b.disabled = true;
+  await run(f.dataset.submit, f, ev);
+  if (b) b.disabled = false;
+});
+for (const type of ['input', 'change']) document.addEventListener(type, ev => {
+  const el = ev.target.closest(`[data-${type}]`);
+  if (el) run(el.dataset[type], el, ev);
+});
+document.addEventListener('focusin', ev => { if (ev.target.matches('input[data-select]')) ev.target.select(); });
+
+/* Bottom sheet: phone-app style panel for details and forms. */
+export function sheet(title, body, { wide = false } = {}) {
+  const d = $('#sheet');
+  d.className = wide ? 'sheet sheet--wide' : 'sheet';
+  d.innerHTML = html`<div class="sheet-head"><h2>${title}</h2><button class="iconbtn" data-do="closeSheet" aria-label="Close">${icon('close')}</button></div><div class="sheet-body">${body}</div>`;
+  if (!d.open) d.showModal();
+  d.scrollTop = 0;
+}
+export const closeSheet = () => { const d = $('#sheet'); if (d.open) d.close(); };
+on({ closeSheet });
+$('#sheet').addEventListener('click', ev => { if (ev.target.id === 'sheet') closeSheet(); });
+
+let toastTimer;
+export function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+export const confirmSheet = (title, text, label, action, data = {}) => sheet(title, html`<p class="muted">${text}</p>
+  <div class="stack mt"><button class="btn btn--danger" data-do="${action}" data-id="${data.id || ''}">${label}</button><button class="btn btn--quiet" data-do="closeSheet">Keep it as it is</button></div>`);
+
+/** Brand mark for progress: one chain link per session, gold when it's done. */
+export function chain(done, total, label) {
+  const w = 34, step = 25, n = Math.max(total, 1);
+  const link = i => html`<rect x="${2 + i * step}" y="2" width="${w}" height="20" rx="10" class="${i < done ? 'on' : ''}"/>`;
+  return html`<svg class="chain" viewBox="0 0 ${step * (n - 1) + w + 4} 24" style="aspect-ratio:${step * (n - 1) + w + 4}/24" role="img" aria-label="${label}">
+    ${Array.from({ length: n }, (_, i) => i).filter(i => i >= done).map(link)}${Array.from({ length: Math.min(done, n) }, (_, i) => link(i))}</svg>`;
+}
+export const bar = (value, target, label) => html`<div class="bar" role="img" aria-label="${label}"><span style="width:${target ? clamp(value / target * 100, 0, 100) : 0}%"></span></div>`;
+export const tick = done => html`<span class="tick ${done ? 'on' : ''}">${icon('check')}</span>`;
+export const seg = (items, current, action) => html`<div class="seg" role="tablist">${items.map(([k, label]) => html`<button role="tab" id="seg-${k}" aria-selected="${String(k === current)}" data-do="${action}" data-k="${k}">${label}</button>`)}</div>`;
+export const empty = (title, text) => html`<div class="empty"><b>${title}</b><p>${text}</p></div>`;
+
+/** One line over time. points: [{date, v}]; dots: raw readings shown faintly behind a trend. */
+export function lineChart(points, { fmt = v => v, label = '', dots = null, wide = false } = {}) {
+  if (points.length < 2) return html`<p class="muted small">The chart starts once there are two entries.</p>`;
+  const W = wide ? 700 : 340, H = wide ? 230 : 170, L = 38, R = 12, T = 14, B = 24;
+  const all = [...points, ...(dots || [])].map(p => p.v);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  const step = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000].find(s => (hi - lo) / s <= (wide ? 4 : 3)) || 500;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; if (lo === hi) hi = lo + step;
+  const d0 = points[0].date, span = Math.max(1, diffDays(d0, points.at(-1).date));
+  const x = d => L + diffDays(d0, d) / span * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const ticks = []; for (let v = lo; v <= hi + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
+  const last = points.at(-1);
+  const data = JSON.stringify(points.map(p => ({ x: +x(p.date).toFixed(1), y: +y(p.v).toFixed(1), t: `${fmt(p.v)} · ${nice(p.date)}` })));
+  return html`<div class="chart" data-chart="${data}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}: ${fmt(points[0].v)} on ${nice(d0)}, ${fmt(last.v)} on ${nice(last.date)}">
+    ${ticks.map(v => html`<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end">${fmt(v, true)}</text>`)}
+    <text x="${L}" y="${H - 6}">${nice(d0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${nice(last.date)}</text>
+    ${(dots || []).map(p => html`<circle class="dot" cx="${x(p.date)}" cy="${y(p.v)}" r="2.5"/>`)}
+    <polyline class="line" points="${points.map(p => `${x(p.date).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}"/>
+    <circle class="end" cx="${x(last.date)}" cy="${y(last.v)}" r="4.5"/>
+    <g class="hover" hidden><line y1="${T}" y2="${H - B}"/><circle r="4.5"/></g></svg><div class="tip" hidden></div></div>`;
+}
+function chartMove(ev) {
+  const c = ev.target.closest?.('.chart');
+  document.querySelectorAll('.chart').forEach(o => { if (o !== c) { $('.tip', o).hidden = true; $('.hover', o).setAttribute('hidden', ''); } });
+  if (!c) return;
+  const svg = $('svg', c), box = svg.getBoundingClientRect(), k = box.width / svg.viewBox.baseVal.width;
+  const pts = JSON.parse(c.dataset.chart), mx = (ev.clientX - box.left) / k;
+  const p = pts.reduce((a, b) => Math.abs(b.x - mx) < Math.abs(a.x - mx) ? b : a);
+  const g = $('.hover', c), tip = $('.tip', c);
+  g.removeAttribute('hidden');
+  const l = $('line', g); l.setAttribute('x1', p.x); l.setAttribute('x2', p.x);
+  const o = $('circle', g); o.setAttribute('cx', p.x); o.setAttribute('cy', p.y);
+  tip.hidden = false; tip.textContent = p.t;
+  tip.style.left = clamp(p.x * k, 55, box.width - 55) + 'px';
+}
+document.addEventListener('pointermove', chartMove);
+document.addEventListener('pointerdown', chartMove);
+
+export function spark(points) {
+  if (points.length < 2) return '';
+  const v = points.map(p => p.v), lo = Math.min(...v), hi = Math.max(...v), W = 76, H = 26;
+  const pts = v.map((n, i) => `${(3 + i / (v.length - 1) * (W - 8)).toFixed(1)},${(H - 4 - (hi === lo ? 0.5 : (n - lo) / (hi - lo)) * (H - 8)).toFixed(1)}`);
+  const [cx, cy] = pts.at(-1).split(',');
+  return html`<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts.join(' ')}"/><circle cx="${cx}" cy="${cy}" r="3"/></svg>`;
+}
+/** Seven-day average, so one heavy dinner doesn't look like a trend. */
+export function trend(points) {
+  return points.map(p => { const w = points.filter(q => { const d = diffDays(q.date, p.date); return d >= 0 && d < 7; }); return { date: p.date, v: w.reduce((a, q) => a + q.v, 0) / w.length }; });
+}

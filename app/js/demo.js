@@ -1,0 +1,154 @@
+// The demo: made-up clients and numbers, saved only in this browser.
+import { handle, PHOTOS } from './core.js';
+import { addDays, clone, monday, today, toDate, weekOf } from './util.js';
+import { cuttingDiet, cuttingProgram } from './sample.js';
+import { parseSets, phaseFor } from './training.js';
+
+const KEY = 'oba:demo4';
+let mem = null;
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* keep going in memory */ } };
+function data() {
+  if (mem) return mem;
+  try { mem = JSON.parse(localStorage.getItem(KEY)); } catch { mem = null; }
+  if (!mem || !mem.users) { mem = seed(); persist(); }
+  return mem;
+}
+export const demoUser = {
+  get id() { return data().as || 'john'; },
+  set(id) { data().as = id; persist(); },
+  list: () => data().users,
+  reset() { const as = data().as; mem = seed(); mem.as = as; persist(); },
+};
+
+const store = {
+  bills: async () => [],
+  users: async () => clone(data().users),
+  user: async id => clone(data().users.find(u => u.id === id) || null),
+  async saveUser(u) { Object.assign(data().users.find(x => x.id === u.id), u); persist(); },
+  async removeUser(id) { const d = data(); d.users = d.users.filter(u => u.id !== id); delete d.docs[id]; persist(); },
+  docs: async (o, from = '') => clone((data().docs[o] || []).filter(d => d.kind !== 'photo' && (!['log', 'day'].includes(d.kind) || d.id >= from))),
+  doc: async (o, k, i) => clone((data().docs[o] || []).find(d => d.kind === k && d.id === i) || null),
+  async put(o, kind, id, value) {
+    const list = data().docs[o] ||= [];
+    const d = list.find(x => x.kind === kind && x.id === id);
+    if (d) d.data = clone(value); else list.push({ kind, id, data: clone(value) });
+    persist();
+  },
+  async del(o, kind, id) { data().docs[o] = (data().docs[o] || []).filter(d => !(d.kind === kind && d.id === id)); persist(); },
+};
+
+export async function demoCall(method, path, body) {
+  const me = await store.user(demoUser.id) || await store.user('coach');
+  if (method === 'POST' && path === '/clients') {
+    const id = 'c' + Date.now().toString(36);
+    data().users.push({ id, role: 'client', name: body.name, email: body.email, status: 'invited', joined: today(), lastSeen: null });
+    data().docs[id] = []; persist();
+    return { id, link: 'https://onebetterathletic.com/app/#/join/demo-link' };
+  }
+  if (method === 'POST' && path.endsWith('/invite')) return { link: 'https://onebetterathletic.com/app/#/join/demo-link' };
+  if (method === 'POST' && path === '/logout') return { ok: true };
+  if (me.lastSeen !== today()) { me.lastSeen = today(); await store.saveUser(me); }
+  return clone(await handle(store, me, method, path, body, today()));
+}
+
+/* ---------- made-up data ---------- */
+function rng(seedNo) { let a = seedNo; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; }
+
+const ex = (tag, name, sets, load, rest = 90, note = '') => ({ id: (tag + name).toLowerCase().replace(/[^a-z0-9]/g, ''), tag, name, sets, load, rest, note, demo: '' });
+function sampleProgram(start) {
+  const days = p => [
+    { id: p + '1', name: 'Lower Strength', warmup: 'Bike 5 min, hips and ankles, 2 light squat sets', exercises: [
+      ex('A1', 'Back Squat', p === 'a' ? '4 x 8' : '5 x 5', p === 'a' ? 'Leave 2 reps in the tank' : 'Heavier than block 1', 150), ex('A2', 'Pogo Hops', '4 x 15', 'Bodyweight, quick feet', 150),
+      ex('B1', 'Romanian Deadlift', '3 x 10', 'Slow on the way down', 90), ex('B2', 'Side Plank', '3 x 30 sec ea', 'Bodyweight', 60), ex('C1', 'Walking Lunge', '3 x 12 ea', 'Dumbbells', 90)] },
+    { id: p + '2', name: 'Upper Push & Pull', warmup: 'Band pull-aparts, scap push-ups, light bench', exercises: [
+      ex('A1', 'Bench Press', p === 'a' ? '4 x 8' : '5 x 5', 'Pause on the chest', 120), ex('A2', 'Chest-Supported Row', '4 x 10', 'Squeeze at the top', 120),
+      ex('B1', 'Half-Kneeling Press', '3 x 10 ea', 'One dumbbell', 75), ex('B2', 'Lat Pulldown', '3 x 12', 'Moderate', 75), ex('C1', 'Farmer Carry', '3 x 40 sec', 'Heavy', 60)] },
+    { id: p + '3', name: 'Speed & Conditioning', warmup: 'Skips, A-runs, 3 build-up sprints', exercises: [
+      ex('A1', 'Box Jump', '4 x 4', 'Full reset each rep', 90), ex('B1', 'Sled Push', '5 x 20 sec', 'Fast and heavy', 90), ex('C1', 'Assault Bike', '6 x 30 sec', 'Hard, 30 sec easy between', 30)] },
+    { id: p + '4', name: 'Full Body Power', warmup: 'Row 5 min, hinges, light trap bar set', exercises: [
+      ex('A1', 'Trap Bar Deadlift', p === 'a' ? '4 x 6' : '5 x 4', 'Drive the floor away', 150), ex('B1', 'Incline Dumbbell Press', '3 x 10', 'Moderate', 90), ex('B2', 'Single-Arm Row', '3 x 10 ea', 'Moderate', 90), ex('C1', 'Pallof Press', '3 x 12 ea', 'Cable or band', 45)] },
+  ];
+  return { pid: 'preseason', name: 'Pre-Season Strength', start, phases: [{ name: 'Build the base', from: 1, to: 4, days: days('a') }, { name: 'Heavier, lower reps', from: 5, to: 8, days: days('b') }] };
+}
+const BASE = { 'Back Squat': 100, 'Romanian Deadlift': 80, 'Walking Lunge': 16, 'Bench Press': 77.5, 'Chest-Supported Row': 60, 'Half-Kneeling Press': 18, 'Lat Pulldown': 55, 'Farmer Carry': 32, 'Trap Bar Deadlift': 130, 'Incline Dumbbell Press': 28, 'Single-Arm Row': 32, 'Pallof Press': 15, 'Sled Push': 80,
+  'Single-Leg Calf Raise': 20, 'Bulgarian Split Squat': 17.5, 'Heel-Elevated Goblet Squat': 24, 'Leg Extension': 50, 'Double-Leg Calf Raise': 80, 'Incline Barbell Bench': 70, 'DB External Rotation Complex': 5, 'Full-Range DB Fly': 8, 'DB Upright Chest Raise': 10, 'Cable Fly': 15, 'Decline DB Bench (drop set)': 40, 'Plate Squeeze Press': 10,
+  'Incline DB Row + Pause': 26, 'DB Shrug + Band': 32, 'Underhand Chin-Up': 2.5, 'Straight-Arm Pulldown': 30, 'Double-Tap Bench Pull': 50, 'Single-Arm Tripod Row': 34, 'Single-Arm High-Elbow Row': 24, 'Renegade Row': 15, 'T-Bar Row + 2 sec Pause': 50, 'Seated Cable Row + Pause': 55,
+  'Strict BB Military Press': 50, 'Forward-Leaning DB Press': 18, 'DB Lateral Raise': 10, 'DB Front Raise': 10, 'Rear Delt Fly': 10, 'Arnold Press': 18, 'Upright Row': 30, 'Landmine Press': 30, 'BB Head Scraper': 25, 'Close-Grip Bench': 65, 'DB Skull Crusher': 12, 'Reverse Curl': 25, '21s': 20, 'Tricep Extension': 25, 'Rope Cable Curl': 25 };
+const LIGHT = /raise|fly|rotation|curl|skull|pallof|squeeze|extension|pulldown|half-kneeling|lunge|scraper|21s/i;
+/** What someone would have lifted that day: up a little every few weeks, small jumps on small lifts, pyramids and drop sets as written. */
+function weightsFor(name, scheme, sets, w, strong, r) {
+  const base = BASE[name];
+  if (!base) return sets.map(() => null);
+  const small = LIGHT.test(name), step = small ? 1 : 2.5, up = Math.floor((w - 1) * (small ? 0.18 : 0.45) + r() * 0.8) * step, low = sets[0]?.reps <= 6 && !small ? 1.05 : 1;
+  const top = Math.max(step, Math.round(base * strong * low / step) * step + up), pyramid = /^\d+, /.test(scheme) && !/drop set/.test(name);
+  return sets.map((s, i) => s.type === 'drop' ? Math.round(top * 0.7 / step) * step : /drop set/.test(name) ? Math.max(10, top - i * 10) : pyramid ? top - [10, 5, 0, 0][i] : top);
+}
+
+function seed() {
+  const t = today(), thisMon = monday(t), start = addDays(thisMon, -28);
+  const users = [
+    { id: 'coach', role: 'coach', name: 'Calum Gahan', email: 'coach@example.com', status: 'active', joined: start, lastSeen: t },
+    { id: 'john', role: 'client', name: 'John Dory', email: 'john@example.com', status: 'active', joined: addDays(start, -59), lastSeen: t },
+    { id: 'maya', role: 'client', name: 'Maya Brooks', email: 'maya@example.com', status: 'active', joined: addDays(start, -3), lastSeen: addDays(t, -1) },
+    { id: 'sam', role: 'client', name: 'Sam Keller', email: 'sam@example.com', status: 'active', joined: addDays(start, 9), lastSeen: t },
+    { id: 'theo', role: 'client', name: 'Theo Laurent', email: 'theo@example.com', status: 'active', joined: addDays(start, -40), lastSeen: addDays(t, -6) },
+    { id: 'nina', role: 'client', name: 'Nina Park', email: 'nina@example.com', status: 'active', joined: t, lastSeen: t },
+  ];
+  const docs = { coach: [{ kind: 'template', id: 'cut8', data: cuttingProgram() }, { kind: 'template', id: 'preseason', data: sampleProgram('') }, { kind: 'shared', id: 'main', data: { whatsapp: '', billing: '', videos: {}, plans: {} } }] };
+  const person = (id, o) => {
+    const r = rng(o.seed), list = docs[id] = [];
+    const put = (kind, i, value) => list.push({ kind, id: i, data: value });
+    put('profile', 'main', { goal: o.goal, startWeight: o.from, ...o.about });
+    put('membership', 'main', { plan: o.plan, currency: o.cur, founding: o.founding, status: o.status || 'active', start: o.start });
+    if (o.note) put('private', 'main', { text: o.note });
+    if (o.ask) put('ask', o.ask, { date: addDays(t, -1) });
+    for (const v of o.photos || []) put('photo-added', v, { date: o.start, consent: true, sample: true });
+    const program = o.cut ? cuttingProgram(start) : o.train && sampleProgram(o.fresh ? thisMon : start), diet = o.cut || o.food || o.eats ? cuttingDiet() : null;
+    const before = o.earlier && { ...sampleProgram(o.earlier), ended: addDays(o.earlier, 55) };
+    if (program) put('program', 'main', program);
+    if (before) put('pastprogram', `${before.start}:${before.pid}`, before);
+    if (diet) put('diet', 'main', diet);
+    if (o.fresh) return;
+    const first = o.earlier || start, weeks = Math.round((toDate(start) - toDate(first)) / 6048e5) + 4, slots = [[0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4]];
+    for (let w = 0; w <= weeks; w++) {
+      const week = weekOf(addDays(first, w * 7)), left = weeks - w, P = before && week[0] < start ? before : program;
+      if (P) {
+        const wn = Math.round((toDate(week[0]) - toDate(monday(P.start))) / 6048e5) + 1, days = phaseFor(P, wn).days;
+        slots[days.length - 1].forEach((di, i) => {
+          const date = week[di];
+          if (date >= t || (o.stops && date > addDays(t, -o.stops)) || r() > o.effort) return;
+          const day = days[i];
+          put('log', date, { dayId: day.id, pid: P.pid, name: day.name, week: wn, planned: days.length, started: 0, minutes: 48 + Math.round(r() * 20), finished: true, feel: 2 + Math.round(r() * 2),
+            note: left === 1 && i === 0 ? 'Last set of squats was a grind but got it.' : left === 6 && i === 2 ? 'Shoulder felt a bit tight on the presses, fine by the end.' : '',
+            exercises: day.exercises.map(e => {
+              const plan = parseSets(e.sets), kg = weightsFor(e.name, e.sets, plan, P === before ? wn : wn + (before ? 3 : 0), o.strong, r);
+              return { id: e.id, name: e.name, scheme: e.sets, sets: plan.map((s, si) => s.secs ? { kg: kg[si], secs: s.secs, done: true } : { kg: kg[si], reps: s.type === 'drop' ? 12 : s.reps == null ? null : s.reps - (si === plan.length - 1 && r() > 0.85 ? 1 : 0), done: true }) };
+            }) });
+        });
+      }
+      week.forEach((date, di) => {
+        if (date > t || (o.stops && date > addDays(t, -o.stops))) return;
+        const past = date < t, d = { meals: {}, water: past ? Math.round((2 + r() * 1.5) * 4) / 4 : 0.75 };
+        if (past) d.sleep = Math.round((6.5 + r() * 2) * 2) / 2;
+        if (diet) diet.slots.forEach((slot, si) => { if (past ? r() < o.food : si === 0) d.meals[slot] = { done: true }; });
+        if (o.cut && past && di === 5 && w % 3 === 1) d.extras = [{ name: 'Two stubbies after work', kcal: 290, p: 2 }];
+        if (o.cut && past && di === 4 && left < 3) d.meals.Treat = { done: true, id: 'mousse' };
+        if (past && [0, 2, 4].includes(di)) d.weight = Math.round((o.from - o.drop * (w * 7 + di) / 7 + (r() - 0.5) * 0.9) * 10) / 10;
+        put('day', date, d);
+      });
+      if (left > 0 && !(o.stops && left === 1)) {
+        const id = week[0], n = o.notes.length - left;
+        put('checkin', id, { date: week[6], weight: Math.round((o.from - o.drop * (w + 1)) * 10) / 10, sleep: 3 + Math.round(r() * 2), energy: 3 + Math.round(r() * 2), hunger: 2 + Math.round(r() * 2), stress: 2 + Math.round(r() * 2), training: 3 + Math.round(r() * 2), note: o.notes[n] || '' });
+        if (left > 1 || o.replied) put('reply', 'checkin:' + id, { text: o.replies[n] || 'Good week. Keep it rolling.', date: addDays(week[6], 1) });
+      }
+    }
+  };
+  person('john', { seed: 7, goal: '100 kg down to 85 kg, and keep my strength', plan: 'performance', cur: 'AUD', founding: true, start: addDays(start, -59), earlier: addDays(start, -56), cut: true, train: true, effort: 0.93, food: 0.88, strong: 1, from: 100, drop: 0.6,
+    about: { age: 24, height: '184 cm', goalWeight: 85, city: 'Brisbane', job: 'Tradie, on site from 6 am', days: '5 a week', gym: 'Full gym', injuries: 'None', avoid: 'Beef mince', likes: 'Chocolate' }, note: 'Responds well to heavier bench work. Eats on site, so lunch has to travel.',
+    notes: ['First week done. Legs are cooked.', 'Slept better this week.', 'Busy at work but got every session in.', 'Feeling strong. Can we push the bench a bit more?'], replies: ['Great start. The soreness settles by week two.', 'Sleep is where the gains happen. Keep it up.', 'That’s the standard. Next week we go again.'] });
+  person('maya', { seed: 21, ask: 'eat', about: { age: 27, city: 'Melbourne', job: 'Nurse, rotating shifts', days: '4 a week', injuries: 'Old ankle sprain, cleared to train' }, goal: 'Get faster for touch footy season', plan: 'training', cur: 'AUD', founding: true, start: addDays(start, -3), train: true, effort: 0.8, food: 0, strong: 0.6, from: 66, drop: 0.05, photos: PHOTOS, replied: true, notes: ['Loved the sprints.', '', 'Missed one, had a wedding.', 'Back on it.'], replies: [] });
+  person('sam', { seed: 33, goal: 'Eat better around shift work', plan: 'nutrition', cur: 'EUR', start: addDays(start, 9), effort: 0, food: 0.7, strong: 1, from: 84, drop: 0.4, photos: PHOTOS, notes: ['', '', 'Night shifts were tough.', 'Easier this week. Prep helped a lot.'], replies: [] });
+  person('theo', { seed: 45, goal: 'Come back stronger after a long off-season', plan: 'performance', cur: 'EUR', status: 'due', start: addDays(start, -40), train: true, effort: 0.7, food: 0.5, strong: 0.9, from: 92, drop: 0.1, stops: 6, photos: PHOTOS, notes: ['Good.', 'Travelled for work.', ''], replies: [] });
+  person('nina', { seed: 3, goal: 'First proper program', plan: 'performance', cur: 'USD', founding: true, start: t, train: true, eats: true, from: 68, fresh: true });
+  return { as: 'john', users, docs };
+}
