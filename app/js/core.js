@@ -25,6 +25,8 @@ export function planWith(m, shared) {
   return { ...base, key, can: Object.fromEntries(Object.keys(FEATURES).map(k => [k, on.includes(k)])), replies: set.replies || base.replies,
     includes: [...base.includes.filter(([k]) => on.includes(k)).map(x => x[1]), ...extra] };
 }
+/** Percent off for a founding member: 0, 20 or 40. Older records say true, which meant 20. Elite has no discount. */
+export const foundingOff = m => m?.plan === 'elite' ? 0 : m?.founding === true ? 20 : +m?.founding || 0;
 /** The cheapest plan that opens `feature` and keeps what they already have. */
 export function planThatHas(feature, now, shared) {
   const all = Object.keys(PLANS).map(k => planWith({ plan: k }, shared)).filter(p => p.can[feature] && p.key !== now.key).sort((a, b) => a.price.AUD - b.price.AUD);
