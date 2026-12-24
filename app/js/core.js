@@ -10,11 +10,11 @@ export const FEATURES = {
 const WEEKLY = 'once a week, on your check-in';
 export const PLANS = {
   training: { name: 'Training Only', price: { AUD: 149, EUR: 89, USD: 99 }, can: ['train', 'checkin'], replies: WEEKLY,
-    includes: [['train', '12-week program in three 4-week blocks'], ['train', 'A video for every exercise'], ['checkin', 'Weekly check-in, answered by Calum']] },
+    includes: [['train', '12-week program in three 4-week blocks'], ['train', 'Month-to-month updates to fit your needs'], ['train', 'A video for every exercise'], ['checkin', 'Weekly check-in, answered by Calum']] },
   performance: { name: 'Athlete Performance', price: { AUD: 229, EUR: 139, USD: 159 }, can: ['train', 'eat', 'checkin', 'notes'], replies: 'within 24 hours on weekdays',
     includes: [['train', 'Season-aware program, updated month to month to adjust to your needs'], ['train', 'A video for every exercise'], ['eat', 'Calorie and macro targets'], ['eat', 'Meal plan, recipes and shopping list'], ['checkin', 'Weekly check-in, answered by Calum'], ['notes', 'Questions about your plan answered in the app']] },
   nutrition: { name: 'Nutrition Only', price: { AUD: 149, EUR: 89, USD: 99 }, can: ['eat', 'checkin'], replies: WEEKLY,
-    includes: [['eat', 'Calorie and macro targets'], ['eat', 'Meal plan and recipes'], ['eat', 'Weekly shopping list'], ['checkin', 'Weekly check-in, answered by Calum']] },
+    includes: [['eat', 'Calorie and macro targets'], ['eat', 'Meal plan and recipes'], ['eat', 'Weekly shopping list'], ['eat', 'Month-to-month updates to your calories and macros'], ['checkin', 'Weekly check-in, answered by Calum']] },
   elite: { name: '1-on-1 Elite', price: { AUD: 699, EUR: 449, USD: 599 }, can: ['train', 'eat', 'checkin', 'notes', 'whatsapp', 'call'], replies: 'the same day',
     includes: [['train', 'Program changes whenever you need them'], ['train', 'Form reviews on video'], ['eat', 'Meal plan, recipes and shopping list'], ['checkin', 'Weekly check-in, answered by Calum'], ['notes', 'Replies to your workout notes'], ['whatsapp', 'WhatsApp with Calum'], ['call', 'Weekly 30-minute video call']] },
 };
