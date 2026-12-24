@@ -490,6 +490,41 @@ section[id] { scroll-margin-top: 90px; }
   .nav-pill { padding-left: 24px; }
   .nav-pill .logo img { height: 46px; }
 }
+
+/* Sales page additions (draft) */
+.pain { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 760px; }
+.pain li { background: var(--cream); border-left: 4px solid var(--gold); border-radius: var(--radius); padding: 18px 20px; color: var(--ink-soft); }
+.pain b { color: var(--ink); display: block; font-family: var(--display); font-size: 19px; margin-bottom: 4px; }
+.cost { display: grid; gap: 24px; }
+.cost > div { border-top: 2px solid var(--gold); padding-top: 16px; }
+.cost h3 { margin-bottom: 6px; }
+.cost p { color: var(--muted-dark); }
+.about-card { max-width: 760px; }
+.cost-merge { margin-top: 8px; }
+.cost--light { margin-top: 18px; }
+.cost--light p { color: var(--ink-soft); }
+.diff-photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: 50% 10%; border-radius: var(--radius); margin-bottom: 14px; }
+.why-grid { display: grid; gap: 20px; }
+.why-card { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 10px 28px rgba(17,24,39,.07); display: flex; flex-direction: column; }
+.why-img { aspect-ratio: 16 / 10; overflow: hidden; background: var(--navy); }
+.why-img img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.why-body { padding: 22px 22px 26px; border-top: 3px solid var(--gold); }
+.why-num { display: block; font-family: var(--display); font-style: italic; font-weight: 800; font-size: 14px; letter-spacing: .12em; color: var(--gold-ink); margin-bottom: 8px; }
+.why-body h3 { margin-bottom: 8px; }
+.why-body p { color: var(--ink-soft); margin: 0; }
+@media (min-width: 760px) { .why-grid { grid-template-columns: repeat(3, 1fr); gap: 24px; } }
+.coach-head { display: flex; align-items: center; gap: 18px; }
+.coach-head .eyebrow { margin-bottom: 6px; }
+.coach-head h2 { margin: 0; }
+.coach-avatar { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 3px solid var(--gold); flex: none; }
+.coach-bio { max-width: 760px; border-left: 4px solid var(--gold); padding-left: 20px; }
+.coach-bio p { color: var(--ink-soft); margin: 0 0 14px; font-size: 18px; }
+.coach-bio p:last-child { margin-bottom: 0; }
+.coach-bio .coach-lead { font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1.2; color: var(--ink); text-transform: uppercase; }
+.coach-bio .coach-lead em { color: var(--gold-ink); }
+.cost-line { max-width: 760px; margin: 22px 0 0; font-family: var(--display); font-size: 20px; line-height: 1.3; color: var(--ink); }
+.cost-line em { color: var(--gold-ink); }
+@media (min-width: 760px) { .cost { grid-template-columns: repeat(3, 1fr); gap: 32px; } }
 </style>
 </head>
 <body>
@@ -527,7 +562,7 @@ section[id] { scroll-margin-top: 90px; }
   <section class="band--dark hero">
     <div class="hero-bg" aria-hidden="true"><img src="assets/photo-hero.jpg" srcset="assets/photo-hero-1200.jpg 1200w, assets/photo-hero.jpg 2400w" sizes="100vw" alt="" fetchpriority="high"></div>
     <div class="wrap">
-      <h1>Train like a <em>professional.</em></h1>
+      <h1>Get stronger, faster and fitter. <em>For good.</em></h1>
       <p class="lede">Strength, conditioning and nutrition that fit your job, your schedule and your goals.</p>
       <div class="cta-row">
         <a class="btn btn--gold" href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">Apply for coaching</a>
@@ -537,103 +572,58 @@ section[id] { scroll-margin-top: 90px; }
     </div>
   </section>
 
-  <!-- WHAT YOU GET: carousel. Card images are placeholders. -->
-  <section class="carousel-band" id="what">
+  <!-- 2. THE PROBLEM -->
+  <section class="band band--paper" id="problem">
     <div class="wrap">
-      <div class="carousel-head">
-        <p class="eyebrow">Personalised to you</p>
-        <h2>What you get</h2>
+      <div class="section-head">
+        <p class="eyebrow">Sound familiar?</p>
+        <h2>You train. <em>But you're not getting better.</em></h2>
       </div>
-      <div class="carousel">
-        <button class="car-btn car-prev" type="button" id="car-prev" aria-label="Previous">‹</button>
-        <div class="track" id="track">
-          <article class="card">
-            <div class="card-text">
-              <h3>Tailored Athletic Programs</h3>
-              <p>Built for you to be an athlete around your schedule. Train like a pro.</p>
-            </div>
-            <div class="card-img card-img--photo"><img src="assets/photo-athletic-programs.jpg" alt="Calum Gahan warming up on the pitch at Toulouse Olympique"></div>
-          </article>
-          <article class="card">
-            <div class="card-text">
-              <h3>Tailored Dietary Programs</h3>
-              <p>Food that fuels performance. Recipes and shopping list included.</p>
-            </div>
-            <div class="card-img card-img--photo"><img src="assets/photo-dietary.jpg" alt="Calum in the kitchen holding eggs and a protein shaker" style="object-position: 48% 50%"></div>
-          </article>
-          <article class="card">
-            <div class="card-text">
-              <h3>Support and Accountability</h3>
-              <p>Weekly check-ins and direct WhatsApp access to me. You won't go it alone.</p>
-            </div>
-            <div class="card-img card-img--photo"><img src="assets/photo-support.jpg" alt="Calum celebrating with Toulouse Olympique teammates" style="object-position: 50% 14%"></div>
-          </article>
-        </div>
-        <button class="car-btn car-next" type="button" id="car-next" aria-label="Next">›</button>
-      </div>
-      <div class="dots" id="dots" aria-label="Slides"></div>
+      <ul class="pain">
+        <li><b>You've stopped making progress.</b> Same weights, same fitness, same body, month after month.</li>
+        <li><b>Your program isn't built for you.</b> It came off the internet or out of an app, and it doesn't know your sport, your body or your week.</li>
+        <li><b>Life keeps getting in the way.</b> Work, family and travel knock you off track, so you start and stop.</li>
+        <li><b>You're guessing with food.</b> You don't know what to eat to fuel your training, so you never quite feel or look how you want.</li>
+      </ul>
     </div>
   </section>
 
-  <!-- COACHING OPTIONS. Monthly prices from the Client Pricing 2026 tab (draft). -->
-  <section class="opts-band" id="coaching">
+  <!-- 3. THE COST OF WAITING -->
+  <section class="band band--dark" id="cost">
     <div class="wrap">
-      <div class="opts-head">
-        <p class="eyebrow">Founding spots open</p>
-        <h2 class="opts-title">Coaching options</h2>
-        <p class="opts-sub">Pick the plan that fits you.</p>
-        <div class="currency currency--light" role="group" aria-label="Currency">
-          <button type="button" id="cur-eur" data-cur="eur" aria-pressed="false">EUR</button>
-          <button type="button" id="cur-aud" data-cur="aud" aria-pressed="true">AUD</button>
-          <button type="button" id="cur-usd" data-cur="usd" aria-pressed="false">USD</button>
-        </div>
+      <div class="section-head">
+        <p class="eyebrow">The cost of waiting</p>
+        <h2>Doing nothing feels free. <em>It isn't.</em></h2>
       </div>
-      <div class="opts">
-        <article class="opt">
-          <div class="opt-top"><h3>Training Only</h3></div>
-          <p class="opt-desc">An athlete-based training program, built around your schedule.</p>
-          <p class="opt-price"><span class="big" data-aud="A$149" data-usd="US$99" data-eur="€89">A$149</span><span class="unit">/month</span></p>
-          <a class="btn-pill" href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">Apply now <span aria-hidden="true">→</span></a>
-          <p class="incl">What's included:</p>
-          <ul class="ticks">
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>12-week athlete-based training program, run as three 4-week blocks</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Strength, conditioning and power, built around your schedule</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Demo video for every exercise</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Each block built from your progress in the last one</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Weekly check-ins to adjust your program to fit your needs</span></li>
-          </ul>
+      <div class="cost">
+        <div><h3>Hours you don't get back</h3><p>Every week on a plan that isn't working is time and money in the gym with nothing to show for it.</p></div>
+        <div><h3>Your body won't wait</h3><p>Strength, speed and fitness slip every year you don't train for them, and the niggles pile up.</p></div>
+        <div><h3>Another season gone</h3><p>You turn up to pre-season behind again, and spend the year catching up instead of standing out.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. WHY IT'S DIFFERENT -->
+  <section class="band" id="different">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">Why it's different</p>
+        <h2>Not another <em>gym program.</em></h2>
+      </div>
+      <div class="why-grid">
+        <article class="why-card">
+          <div class="why-img"><img src="assets/photo-athletic-programs.jpg" alt="Calum Gahan warming up on the pitch at Toulouse Olympique"></div>
+          <div class="why-body"><span class="why-num">01</span><h3>Built like an athlete's program</h3><p>Strength, power, speed and conditioning, not just bodybuilding. You train to perform, and the look follows.</p></div>
         </article>
-        <article class="opt opt--lead">
-          <div class="opt-top"><h3>Athlete Performance</h3><span class="badge">Recommended</span></div>
-          <p class="opt-desc">For people who play. Peak when it counts.</p>
-          <p class="opt-price"><span class="big" data-aud="A$229" data-usd="US$159" data-eur="€139">A$229</span><span class="unit">/month</span></p>
-          <a class="btn-pill btn-pill--lead" href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">Apply now <span aria-hidden="true">→</span></a>
-          <p class="incl">What's included:</p>
-          <ul class="ticks">
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Season-aware program (off, pre and in-season)</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Personalised calorie and macro targets</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meal plan, recipes and shopping list</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>WhatsApp access, replies within 24h on weekdays</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Monthly program update</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Weekly check-ins to adjust your plan</span></li>
-          </ul>
+        <article class="why-card">
+          <div class="why-img"><img src="assets/photo-dietary.jpg" alt="Calum in the kitchen holding eggs and a protein shaker" style="object-position: 48% 50%"></div>
+          <div class="why-body"><span class="why-num">02</span><h3>Built around your week</h3><p>Your sessions fit your job, your season and the kit you have, so you can keep it up for months, not weeks.</p></div>
         </article>
-        <article class="opt">
-          <div class="opt-top"><h3>Nutrition Only</h3></div>
-          <p class="opt-desc">An athlete-based diet plan that fuels your training.</p>
-          <p class="opt-price"><span class="big" data-aud="A$149" data-usd="US$99" data-eur="€89">A$149</span><span class="unit">/month</span></p>
-          <a class="btn-pill" href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">Apply now <span aria-hidden="true">→</span></a>
-          <p class="incl">What's included:</p>
-          <ul class="ticks">
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Daily calorie target set to your goals</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Protein, carb and fat (macro) targets</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Athlete-based meal plan built to fuel your training</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Recipes and a weekly shopping list</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Weekly check-ins to adjust your calories and macros to fit your needs</span></li>
-          </ul>
+        <article class="why-card">
+          <div class="why-img"><img src="assets/photo-coach.jpg" alt="Calum Gahan loading a plate onto a barbell in the gym" style="object-position: 57% 28%"></div>
+          <div class="why-body"><span class="why-num">03</span><h3>A real coach, month to month</h3><p>Not an app that never changes. Your program is updated month to month to fit your needs, from how you're actually going.</p></div>
         </article>
       </div>
-      <p class="opts-note">All plans have a 3-month minimum, billed monthly. First 10 clients get 20% off, locked in for as long as you stay.</p>
     </div>
   </section>
 
@@ -670,23 +660,24 @@ section[id] { scroll-margin-top: 90px; }
     </div>
   </section>
 
-  <!-- HOW IT WORKS -->
-  <section class="band" id="how">
+  <!-- 5. YOUR COACH -->
+  <section class="band" id="about">
     <div class="wrap">
       <div class="section-head">
-        <p class="eyebrow">How it works</p>
-        <h2>Three steps to your first session</h2>
+        <div class="coach-head"><img class="coach-avatar" src="assets/photo-coach-head.jpg" alt="Calum Gahan"><div><p class="eyebrow">Your coach</p>
+        <h2>Calum Gahan</h2></div></div>
       </div>
-      <ol class="steps">
-        <li><div><h3>Get in touch</h3><p>Fill in the <a href="#contact">form below</a> or message <a href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">One Better Athletic</a>. Tell me your goals, your training and your week.</p></div></li>
-        <li><div><h3>Have a quick call</h3><p>We talk through where you are and where you want to be. If there's a spot and it's a fit, we pick the right plan.</p></div></li>
-        <li><div><h3>Start training</h3><p>Your program lands in your own One Better app with a demo video for every exercise. You check in weekly and I adjust as you go.</p></div></li>
-      </ol>
+      <div class="coach-bio">
+        <p class="coach-lead">16 years of semi-pro and pro rugby. <em>17 years training.</em></p>
+        <p>Rugby doesn't build a good body. It breaks it down. So I've learned how to train and eat to build it, and keep it.</p>
+        <p>I started coaching clients in my home gym in 2020, in person and online. When I moved to France to play professionally, I put it on hold.</p>
+        <p>I started One Better Athletic because helping people reach their goals is what drives me. Without it, something's missing. So I'm coaching again, with the same approach I use on myself, built around your body, your goals and your week.</p>
+      </div>
     </div>
   </section>
 
-  <!-- RESULTS: placeholders until real, permission-given client results exist -->
-  <section class="band band--paper" id="results">
+  <!-- RESULTS: hidden placeholders until Calum approves real reviews -->
+  <section class="band band--paper" id="results" hidden>
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow">Results</p>
@@ -710,6 +701,87 @@ section[id] { scroll-margin-top: 90px; }
           <cite>[Name], [age], [sport or job] · [weeks] weeks</cite>
         </figure>
       </div>
+    </div>
+  </section>
+
+  <!-- Results stay hidden until Calum approves real reviews. Preview: add ?preview to the address. -->
+  <script>if (/[?&]preview/.test(location.search)) document.getElementById('results').hidden = false;</script>
+
+  <!-- COACHING OPTIONS. Monthly prices match Stripe. -->
+  <section class="opts-band" id="coaching">
+    <div class="wrap">
+      <div class="opts-head">
+        <p class="eyebrow">Founding spots open</p>
+        <h2 class="opts-title">Coaching options</h2>
+        <p class="opts-sub">Pick the plan that fits you.</p>
+        <div class="currency currency--light" role="group" aria-label="Currency">
+          <button type="button" id="cur-eur" data-cur="eur" aria-pressed="false">EUR</button>
+          <button type="button" id="cur-aud" data-cur="aud" aria-pressed="true">AUD</button>
+          <button type="button" id="cur-usd" data-cur="usd" aria-pressed="false">USD</button>
+        </div>
+      </div>
+      <div class="opts">
+        <article class="opt">
+          <div class="opt-top"><h3>Training Only</h3></div>
+          <p class="opt-desc">An athlete-based training program, built around your schedule.</p>
+          <p class="opt-price"><span class="big" data-aud="A$149" data-usd="US$99" data-eur="€99">A$149</span><span class="unit">/month</span></p>
+          <a class="btn-pill" href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">Apply now <span aria-hidden="true">→</span></a>
+          <p class="incl">What's included:</p>
+          <ul class="ticks">
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>12-week athlete-based training program, run as three 4-week blocks</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Strength, conditioning and power, built around your schedule</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Demo video for every exercise</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Each block built from your progress in the last one</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Month-to-month program updates to adjust to your needs</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Weekly check-ins with me</span></li>
+          </ul>
+        </article>
+        <article class="opt opt--lead">
+          <div class="opt-top"><h3>Athlete Performance</h3><span class="badge">Recommended</span></div>
+          <p class="opt-desc">For people who play. Peak when it counts.</p>
+          <p class="opt-price"><span class="big" data-aud="A$229" data-usd="US$159" data-eur="€139">A$229</span><span class="unit">/month</span></p>
+          <a class="btn-pill btn-pill--lead" href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">Apply now <span aria-hidden="true">→</span></a>
+          <p class="incl">What's included:</p>
+          <ul class="ticks">
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Season-aware program (off, pre and in-season)</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Personalised calorie and macro targets</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meal plan, recipes and shopping list</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Month-to-month program updates to adjust to your needs</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Your own app, with your questions answered within 24h on weekdays</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Weekly check-ins with me</span></li>
+          </ul>
+        </article>
+        <article class="opt">
+          <div class="opt-top"><h3>Nutrition Only</h3></div>
+          <p class="opt-desc">An athlete-based diet plan that fuels your training.</p>
+          <p class="opt-price"><span class="big" data-aud="A$149" data-usd="US$99" data-eur="€99">A$149</span><span class="unit">/month</span></p>
+          <a class="btn-pill" href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">Apply now <span aria-hidden="true">→</span></a>
+          <p class="incl">What's included:</p>
+          <ul class="ticks">
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Calorie and macro targets set to your goals</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Athlete-based meal plan built to fuel your training</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Recipes and a weekly shopping list</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Month-to-month updates to your calories and macros to fit your needs</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Weekly check-ins with me</span></li>
+          </ul>
+        </article>
+      </div>
+      <p class="opts-note">All plans have a 3-month minimum, billed monthly. First 10 clients get 20% off, locked in for as long as you stay.</p>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="band" id="how">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">What happens next</p>
+        <h2>Three steps to your first session</h2>
+      </div>
+      <ol class="steps">
+        <li><div><h3>Get in touch</h3><p>Fill in the <a href="#contact">form below</a> or message <a href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">One Better Athletic</a>. Tell me your goals, your training and your week.</p></div></li>
+        <li><div><h3>Have a quick call</h3><p>We talk through where you are and where you want to be. If there's a spot and it's a fit, we pick the right plan.</p></div></li>
+        <li><div><h3>Start training</h3><p>Your program lands in your own One Better app with a demo video for every exercise. Your program is updated month to month as you go.</p></div></li>
+      </ol>
     </div>
   </section>
 
