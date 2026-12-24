@@ -1,7 +1,7 @@
 // Everything a client sees outside the workout itself.
 import { S, allDocs, call, getDoc, load, save, setLocal } from './api.js';
 import { can, dayDoc, lockedPanel, member, plan, saveDay, units } from './access.js';
-import { PHOTOS, planWith } from './core.js';
+import { foundingOff, PHOTOS, planWith } from './core.js';
 import { eat, mealRow, totals } from './eat.js';
 import { planFor } from './food.js';
 import { activeWorkout, beginWorkout, FEEL } from './workout.js';
@@ -181,10 +181,10 @@ function checkin() {
 /* ---------- You ---------- */
 export function membershipFacts(m) {
   const p = planWith(m, S.shared), cur = m.currency || 'AUD', t = today();
-  const price = m.price ?? Math.round(p.price[cur] * (m.founding && p.key !== 'elite' ? 0.8 : 1) * 100) / 100;
   let n = 0; while (addMonths(m.start, n + 1) <= t) n++;
-  const minEnd = addMonths(m.start, 3), inMin = t < minEnd;
-  return { p, price, cur, month: n + 1, next: addMonths(m.start, t < m.start ? 0 : n + 1), minEnd, inMin, label: { active: 'Active', due: 'Payment due', paused: 'Paused', ending: 'Ending', ended: 'Ended' }[m.status] || 'Active' };
+  const minEnd = addMonths(m.start, 3), inMin = t < minEnd, off = foundingOff(m) === 40 && !inMin ? 0 : foundingOff(m);
+  const price = m.price ?? Math.round(p.price[cur] * (100 - off)) / 100, then = off === 40 && !m.price ? `until ${nice(minEnd)}, then ${money(p.price[cur], cur)}` : '';
+  return { p, price, then, off, cur, month: n + 1, next: addMonths(m.start, t < m.start ? 0 : n + 1), minEnd, inMin, label: { active: 'Active', due: 'Payment due', paused: 'Paused', ending: 'Ending', ended: 'Ended' }[m.status] || 'Active' };
 }
 const WHY = {
   payment: ['Your payment hasn’t gone through', 'Your program and food are locked until it does. Usually it’s an expired card. Update it below and everything opens again, just as you left it.'],
@@ -206,7 +206,7 @@ function you() {
   const m = member(), f = membershipFacts(m), missing = photosNeeded(S.docs), noPhotos = getDoc('profile')?.noPhotos, why = WHY[S.locked], owing = m.status === 'due';
   return html`${head(S.me.name, S.locked ? '' : getDoc('profile')?.goal || '')}<div class="page">
     ${why ? html`<div class="notice notice--due">${icon('lock')}<span><b>${why[0]}</b>${why[1]}</span></div>${owing ? html`<button class="btn wide" data-do="billing">Update my card</button><button class="btn btn--line wide" data-do="checkAgain">I’ve paid, check again</button>` : ''}` : ''}
-    <section class="mcard"><div class="mcard-top"><img src="/app/img/mark.svg" alt="" width="44"><em class="pill pill--${m.status}">${f.label}</em></div><h2>${f.p.name}</h2><p>${money(f.price, f.cur)} a month${m.founding ? ', founding member price' : ''}</p>
+    <section class="mcard"><div class="mcard-top"><img src="/app/img/mark.svg" alt="" width="44"><em class="pill pill--${m.status}">${f.label}</em></div><h2>${f.p.name}</h2><p>${money(f.price, f.cur)} a month${f.then ? ` ${f.then}` : f.off ? ', founding member price' : ''}</p>
       <dl><div><dt>${m.status === 'ended' ? 'Ended' : m.status === 'ending' ? 'Ends' : owing ? 'Payment' : 'Next payment'}</dt><dd>${owing ? 'Not received' : m.status === 'paused' ? 'Paused' : ['ending', 'ended'].includes(m.status) ? (m.ends ? nice(m.ends) : '–') : nice(m.next || f.next)}</dd></div><div><dt>Member since</dt><dd>${nice(m.start, { month: 'short', year: 'numeric' })}</dd></div></dl>
       ${m.status === 'ended' ? '' : f.inMin ? html`<div class="mcard-min">${chain(Math.min(f.month, 3), 3, `Month ${f.month} of 3`)}<p>Month ${f.month} of your 3-month minimum. After ${nice(f.minEnd)} it runs month to month.</p></div>` : html`<p class="mcard-note">You’re past the 3-month minimum, so your plan runs month to month.</p>`}</section>
     ${owing && !why ? html`<div class="notice notice--due">${icon('note')}<span><b>Your last payment didn’t go through</b>Usually it’s an expired card. Update it below and you’re all set.</span></div>` : ''}

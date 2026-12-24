@@ -9,11 +9,11 @@ export const FEATURES = {
 };
 const WEEKLY = 'once a week, on your check-in';
 export const PLANS = {
-  training: { name: 'Training Only', price: { AUD: 229, EUR: 149, USD: 179 }, can: ['train', 'checkin'], replies: WEEKLY,
+  training: { name: 'Training Only', price: { AUD: 149, EUR: 89, USD: 99 }, can: ['train', 'checkin'], replies: WEEKLY,
     includes: [['train', '12-week program in three 4-week blocks'], ['train', 'A video for every exercise'], ['checkin', 'Weekly check-in, answered by Calum']] },
-  performance: { name: 'Athlete Performance', price: { AUD: 349, EUR: 249, USD: 299 }, can: ['train', 'eat', 'checkin', 'notes', 'whatsapp'], replies: 'within 24 hours on weekdays',
+  performance: { name: 'Athlete Performance', price: { AUD: 229, EUR: 139, USD: 159 }, can: ['train', 'eat', 'checkin', 'notes', 'whatsapp'], replies: 'within 24 hours on weekdays',
     includes: [['train', 'Season-aware program, updated monthly'], ['train', 'A video for every exercise'], ['eat', 'Calorie and macro targets'], ['eat', 'Meal plan, recipes and shopping list'], ['checkin', 'Weekly check-in, answered by Calum'], ['notes', 'Replies to your workout notes'], ['whatsapp', 'WhatsApp with Calum']] },
-  nutrition: { name: 'Nutrition Only', price: { AUD: 299, EUR: 179, USD: 249 }, can: ['eat', 'checkin'], replies: WEEKLY,
+  nutrition: { name: 'Nutrition Only', price: { AUD: 149, EUR: 89, USD: 99 }, can: ['eat', 'checkin'], replies: WEEKLY,
     includes: [['eat', 'Calorie and macro targets'], ['eat', 'Meal plan and recipes'], ['eat', 'Weekly shopping list'], ['checkin', 'Weekly check-in, answered by Calum']] },
   elite: { name: '1-on-1 Elite', price: { AUD: 699, EUR: 449, USD: 599 }, can: ['train', 'eat', 'checkin', 'notes', 'whatsapp', 'call'], replies: 'the same day',
     includes: [['train', 'Weekly program changes'], ['train', 'Video form checks'], ['eat', 'Meal plan, recipes and shopping list'], ['checkin', 'Weekly check-in, answered by Calum'], ['notes', 'Replies to your workout notes'], ['whatsapp', 'WhatsApp with Calum'], ['call', 'Weekly 30-minute video call']] },
@@ -25,6 +25,8 @@ export function planWith(m, shared) {
   return { ...base, key, can: Object.fromEntries(Object.keys(FEATURES).map(k => [k, on.includes(k)])), replies: set.replies || base.replies,
     includes: [...base.includes.filter(([k]) => on.includes(k)).map(x => x[1]), ...extra] };
 }
+/** Percent off for a founding member: 20 for as long as they stay, or 40 for their first 3 months. Older records say true, which meant 20. Elite has no discount. */
+export const foundingOff = m => m?.plan === 'elite' ? 0 : m?.founding === true ? 20 : +m?.founding || 0;
 /** The cheapest plan that opens `feature` and keeps what they already have. */
 export function planThatHas(feature, now, shared) {
   const all = Object.keys(PLANS).map(k => planWith({ plan: k }, shared)).filter(p => p.can[feature] && p.key !== now.key).sort((a, b) => a.price.AUD - b.price.AUD);
