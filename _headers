@@ -4,3 +4,7 @@
   Referrer-Policy: no-referrer
   X-Robots-Tag: noindex
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
+
+# Hidden page: Calum sends the link himself
+/one-on-one*
+  X-Robots-Tag: noindex, nofollow
