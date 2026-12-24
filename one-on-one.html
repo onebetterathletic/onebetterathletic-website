@@ -172,7 +172,8 @@ section[id] { scroll-margin-top: 90px; }
 
 /* Phones: photo on top, words below it */
 .hero { background: var(--navy); color: var(--cream); padding-top: 330px; }
-.hero-bg { inset: 0 0 auto; height: 480px; }
+.hero-bg { inset: 48px 0 auto; height: 440px; }
+.hero-bg::after { background: linear-gradient(180deg, var(--navy) 0%, rgba(17, 24, 39, 0.1) 18%, rgba(17, 24, 39, 0.1) 45%, var(--navy) 88%); }
 .hero .lede { max-width: 24em; }
 
 /* What you get: one photo beside the list */
