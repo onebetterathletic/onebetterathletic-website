@@ -195,7 +195,8 @@ export async function handle(store, me, method, path, body, today) {
   fail(404, 'Not found.');
 }
 
-const sharedOf = docs => (docs.find(d => d && d.kind === 'shared') || {}).data || {};
+const BILLING = 'https://billing.stripe.com/p/login/bJe7sKeDLfjr9bbfOW0Ny00'; // where clients update their card, until the coach saves another link in Settings
+const sharedOf = docs => ({ billing: BILLING, ...(docs.find(d => d && d.kind === 'shared') || {}).data });
 const coachShared = async store => { const coach = (await store.users()).find(u => u.role === 'coach'); return coach ? sharedOf([await store.doc(coach.id, 'shared', 'main')]) : {}; };
 /** Stops a locked client, and hands back what their plan lets them do. */
 async function mustBeOpen(store, me, today) {
