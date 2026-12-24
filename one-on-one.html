@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>1-on-1 coaching | One Better Athletic</title>
+<!-- Hidden page: not linked from the site and kept out of search. Calum sends the link himself. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="What you get with 1-on-1 coaching from Calum: a program that changes when you need it to, form reviews on video, a weekly call and WhatsApp.">
+<meta property="og:title" content="1-on-1 coaching with Calum">
+<meta property="og:description" content="What you get with 1-on-1 coaching from Calum: a program that changes when you need it to, form reviews on video, a weekly call and WhatsApp.">
+<meta property="og:image" content="https://onebetterathletic.com/assets/share-1on1.jpg">
+<meta property="og:url" content="https://onebetterathletic.com/one-on-one">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+:root {
+  --navy: #111827;
+  --navy-2: #1a2333;
+  --blue: #1F3864;
+  --gold: #C9A227;
+  --gold-ink: #A8861A;
+  --cream: #F5F3EE;
+  --paper: #FFFFFF;
+  --ink: #111827;
+  --ink-soft: #4a5263;
+  --line: #dcd8cd;
+  --line-dark: #2c3547;
+  --muted-dark: #a9b0bf;
+  --display: "Archivo", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "Barlow", "Helvetica Neue", Arial, sans-serif;
+  --radius: 6px;
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; display: block; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+.wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.band { padding-block: 64px; }
+.band--paper { background: var(--paper); }
+
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
+h2 {
+  font-size: clamp(28px, 5.5vw, 42px);
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+h3 { font-size: 21px; font-weight: 750; font-stretch: 90%; line-height: 1.2; }
+p { margin: 0; }
+.eyebrow {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-ink);
+}
+.hero .eyebrow { color: var(--gold); }
+.section-head { display: grid; gap: 12px; max-width: 640px; margin-bottom: 36px; }
+.section-head p { color: var(--ink-soft); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-family: var(--display); font-weight: 750; font-size: 15px;
+  letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none;
+  padding: 16px 24px; border-radius: var(--radius); border: 2px solid transparent;
+  transition: transform .15s ease, background-color .15s ease;
+}
+.btn--gold { background: var(--gold); color: var(--navy); }
+.btn--gold:hover { background: #d8b23a; transform: translateY(-1px); }
+.btn--ghost { border-color: var(--line-dark); color: var(--cream); }
+.btn--ghost:hover { border-color: var(--gold); }
+.btn--navy { background: var(--navy); color: var(--cream); }
+.btn--navy:hover { background: var(--blue); }
+
+/* Header: floating pill bar */
+.site-header {
+  position: fixed; z-index: 10;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: max(12px, env(safe-area-inset-left, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  display: flex; justify-content: center; pointer-events: none;
+}
+.nav-pill {
+  pointer-events: auto; width: 100%; max-width: 1040px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(17, 24, 39, 0.08);
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  padding: 8px 8px 8px 18px;
+}
+.nav-pill .logo img { height: 40px; width: auto; }
+.nav-pill .btn { padding: 10px 18px; font-size: 13px; border-radius: 999px; }
+section[id] { scroll-margin-top: 90px; }
+
+/* Hero */
+.hero { padding-block: 120px 56px; position: relative; overflow: hidden; isolation: isolate; min-height: 88svh; display: grid; align-items: end; }
+.hero-bg { position: absolute; inset: 0; z-index: -1; background: var(--navy); }
+.hero-bg img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+.hero-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(17, 24, 39, 0.3) 0%, rgba(17, 24, 39, 0.45) 35%, rgba(17, 24, 39, 0.9) 70%, var(--navy) 100%); }
+.hero .wrap { display: grid; gap: 28px; position: relative; width: 100%; }
+.hero h1 {
+  font-size: clamp(40px, 10vw, 82px);
+  font-weight: 900;
+  font-stretch: 72%;
+  line-height: 0.95;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  max-width: 13ch;
+}
+.hero h1 em { font-style: normal; color: var(--gold); }
+.hero .lede { font-size: 19px; color: rgba(245, 243, 238, 0.88); max-width: 34em; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+
+
+/* Steps: a real sequence, so numbered */
+.steps { display: grid; gap: 0; counter-reset: step; border-top: 1px solid var(--line); margin: 0; padding: 0; }
+.steps li {
+  list-style: none; display: grid; grid-template-columns: 56px 1fr; gap: 16px;
+  padding-block: 24px; border-bottom: 1px solid var(--line); align-content: start;
+}
+.steps li::before {
+  counter-increment: step; content: counter(step);
+  font-family: var(--display); font-weight: 900; font-stretch: 70%; font-size: 52px; line-height: 0.9; color: var(--gold-ink);
+}
+.steps h3 { margin-bottom: 6px; }
+.steps p { color: var(--ink-soft); }
+.steps a { color: var(--ink); font-weight: 600; text-decoration-color: var(--gold); text-underline-offset: 3px; }
+
+/* Footer */
+.site-footer { background: var(--navy); color: var(--muted-dark); font-size: 15px; border-top: 1px solid var(--line-dark); }
+.foot-top { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 24px; padding-block: 56px 40px; }
+.foot-brand { grid-column: 1 / -1; display: grid; gap: 16px; align-content: start; justify-items: start; }
+.foot-brand img { height: 44px; width: auto; }
+.foot-brand p { max-width: 24em; }
+.foot-h { font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); margin-bottom: 14px; }
+.foot-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.site-footer a { color: var(--cream); text-decoration: none; }
+.site-footer a:hover { color: var(--gold); }
+.foot-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-block: 20px 28px; border-top: 1px solid var(--line-dark); font-size: 14px; }
+.foot-bottom-wrap { padding-block: 0; }
+@media (min-width: 720px) {
+  .foot-top { grid-template-columns: 2fr 1fr 1fr; padding-block: 72px 48px; }
+  .foot-brand { grid-column: auto; }
+}
+
+/* Phones: photo on top, words below it */
+.hero { background: var(--navy); color: var(--cream); padding-top: 330px; }
+.hero-bg { inset: 0 0 auto; height: 480px; }
+.hero .lede { max-width: 24em; }
+
+/* What you get: one photo beside the list */
+.gets { display: grid; gap: 32px; }
+.gets-photo { margin: 0; border-radius: 20px; overflow: hidden; aspect-ratio: 4 / 3; }
+.gets-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 14%; }
+.gets-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.gets-list li { padding-block: 22px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
+.gets-list h3 { font-size: 23px; }
+.gets-list p { color: var(--ink-soft); }
+
+/* Compare */
+.compare { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 16px; line-height: 1.35; }
+.compare th, .compare td { padding: 16px 8px; text-align: center; vertical-align: middle; border-bottom: 1px solid var(--line); overflow-wrap: break-word; }
+.compare tbody th { text-align: left; font-weight: 600; padding-left: 0; }
+.compare thead th { font-family: var(--display); font-weight: 800; font-stretch: 80%; font-size: 16px; line-height: 1.15; vertical-align: bottom; }
+.compare thead td { padding: 0; width: 34%; }
+.compare .one { background: var(--navy); color: var(--cream); border-bottom-color: var(--line-dark); }
+.compare thead .one { border-radius: 16px 16px 0 0; color: var(--gold); padding-top: 22px; }
+.compare tbody tr:last-child .one { border-radius: 0 0 16px 16px; border-bottom: 0; }
+.compare svg { width: 22px; height: 22px; margin: 0 auto; display: block; color: var(--gold-ink); }
+.compare .one svg { color: var(--gold); }
+.compare .no { color: var(--ink-soft); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Good to know */
+.facts { margin: 0; display: grid; border-top: 1px solid var(--line); }
+.facts div { display: grid; gap: 4px; padding-block: 20px; border-bottom: 1px solid var(--line); }
+.facts dt { font-family: var(--display); font-weight: 750; font-stretch: 90%; font-size: 19px; }
+.facts dd { margin: 0; color: var(--ink-soft); max-width: 40em; }
+.facts dd b { color: var(--ink); font-weight: 600; }
+.facts a { color: var(--ink); font-weight: 600; text-decoration-color: var(--gold); text-underline-offset: 3px; }
+
+/* Closing: photo behind */
+.talk { position: relative; overflow: hidden; isolation: isolate; background: var(--navy); color: var(--cream); padding-block: 320px 64px; }
+.talk-bg { position: absolute; z-index: -1; inset: 0 0 auto; height: 460px; }
+.talk-bg img { width: 100%; height: 100%; object-fit: cover; object-position: 72% 12%; }
+.talk-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(17, 24, 39, 0.05) 0%, rgba(17, 24, 39, 0.3) 50%, var(--navy) 100%); }
+.talk .wrap { display: grid; gap: 20px; justify-items: start; }
+.talk h2 { font-size: clamp(44px, 9vw, 80px); font-weight: 900; font-stretch: 72%; font-style: italic; line-height: 0.95; }
+.talk h2 em { color: var(--gold); }
+.talk p { font-size: 18px; max-width: 26em; color: rgba(245, 243, 238, 0.88); }
+
+@media (min-width: 720px) {
+  .band { padding-block: 96px; }
+  .hero { padding-block: 150px 96px; min-height: 760px; align-items: center; }
+  .hero-bg { inset: 0 0 0 38%; height: auto; }
+  .hero-bg img { object-position: 50% 0; }
+  .hero-bg::after { background: linear-gradient(90deg, var(--navy) 0%, rgba(17, 24, 39, 0.5) 26%, rgba(17, 24, 39, 0) 52%), linear-gradient(0deg, rgba(17, 24, 39, 0.6) 0%, rgba(17, 24, 39, 0) 30%); }
+  .steps { grid-template-columns: repeat(3, 1fr); gap: 32px; border-top: 0; }
+  .steps li { grid-template-columns: 1fr; border-bottom: 0; border-top: 2px solid var(--navy); padding-top: 20px; }
+  .compare { font-size: 17px; }
+  .compare thead td { width: 40%; }
+  .compare th, .compare td { padding: 18px 24px; }
+  .compare thead th { font-size: 22px; }
+  .facts div { grid-template-columns: 200px 1fr; gap: 24px; }
+  .talk { padding-block: 200px; }
+  .talk-bg { height: auto; inset: 0; }
+  .talk-bg img { object-position: 50% 20%; }
+  .talk-bg::after { background: linear-gradient(90deg, rgba(17, 24, 39, 0.94) 0%, rgba(17, 24, 39, 0.72) 38%, rgba(17, 24, 39, 0.05) 72%); }
+}
+@media (min-width: 900px) {
+  .hero-bg { left: 24%; }
+  .nav-pill { padding-left: 24px; }
+  .nav-pill .logo img { height: 46px; }
+  .gets { grid-template-columns: 5fr 7fr; gap: 56px; align-items: start; }
+  .gets-photo { position: sticky; top: 104px; aspect-ratio: 9 / 12; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="nav-pill">
+    <a class="logo" href="index.html" aria-label="One Better Athletic home"><img src="assets/oba-horizontal_on-light.svg" alt="One Better Athletic"></a>
+    <a class="btn btn--navy" href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">Message me</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="hero-bg" aria-hidden="true"><img src="assets/photo-1on1-hero.jpg" srcset="assets/photo-1on1-hero-1000.jpg 1000w, assets/photo-1on1-hero.jpg 2000w" sizes="(max-width: 719px) 150vw, 100vw" alt="" fetchpriority="high"></div>
+    <div class="wrap">
+      <p class="eyebrow">1-on-1 Elite</p>
+      <h1>1-on-1 coaching <em>with Calum</em></h1>
+      <p class="lede">I build your training and food around you, update your program whenever you need it and check your form on video. We talk every week.</p>
+      <div class="cta-row">
+        <a class="btn btn--gold" href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">Message me</a>
+        <a class="btn btn--ghost" href="#what-you-get">See what you get</a>
+      </div>
+      <p>I coach a maximum of 10 people 1-on-1 at a time.</p>
+    </div>
+  </section>
+
+  <section class="band" id="what-you-get">
+    <div class="wrap">
+      <div class="section-head"><h2>What you get</h2></div>
+      <div class="gets">
+        <figure class="gets-photo"><img src="assets/photo-1on1-training.jpg" alt="Calum in a sprint start on the gym turf" loading="lazy"></figure>
+        <ul class="gets-list">
+          <li><h3>A program built around you</h3><p>Strength, conditioning and power, written for your goals, your sport and your week.</p></li>
+          <li><h3>Changes whenever you need them</h3><p>Game week, travel, a missed session, an exercise that isn’t working. Tell me and I update your program straight away.</p></li>
+          <li><h3>Form reviews on video</h3><p>Film your lifts and send them to me. I watch them and tell you what to fix.</p></li>
+          <li><h3>A video call with me every week</h3><p>Thirty minutes to go through your week, your progress and what comes next.</p></li>
+          <li><h3>WhatsApp, answered the same day</h3><p>Message me directly whenever something comes up.</p></li>
+          <li><h3>Your food planned</h3><p>Calorie and macro targets, a meal plan, recipes and a weekly shopping list.</p></li>
+          <li><h3>Your own app</h3><p>Your training, food and progress in one place on your phone, with a demo video for every exercise.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band--paper" id="compare">
+    <div class="wrap">
+      <div class="section-head"><h2>1-on-1 next to Athlete Performance</h2><p>Both give you a full training and food plan. With 1-on-1, I work on it with you every week.</p></div>
+      <table class="compare">
+        <thead><tr><td></td><th scope="col">Athlete Performance</th><th scope="col" class="one">1-on-1 Elite</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Training program</th><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td><td class="one"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Targets, meal plan, recipes and shopping list</th><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td><td class="one"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Weekly <span style="white-space: nowrap">check-in</span></th><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td><td class="one"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Your questions answered</th><td>In the app, within 24 hours on weekdays</td><td class="one">On WhatsApp, the same day</td></tr>
+          <tr><th scope="row">Program changes</th><td class="no">No</td><td class="one">Whenever you need them</td></tr>
+          <tr><th scope="row">Form reviews on video</th><td class="no">No</td><td class="one"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Weekly video call</th><td class="no">No</td><td class="one"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="band" id="start">
+    <div class="wrap">
+      <div class="section-head"><h2>How we start</h2></div>
+      <ol class="steps">
+        <li><div><h3>Message me</h3><p>Send me “1-on-1” on <a href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">Instagram</a> and tell me your goal.</p></div></li>
+        <li><div><h3>We have a call</h3><p>We talk through where you are, where you want to be and whether 1-on-1 is right for you.</p></div></li>
+        <li><div><h3>We get to work</h3><p>I build your program and food plan, set up your app and book our first weekly call.</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="band band--paper" id="good-to-know">
+    <div class="wrap">
+      <div class="section-head"><h2>Good to know</h2></div>
+      <dl class="facts">
+        <div><dt>Price</dt><dd>We go through it on our call.</dd></div>
+        <div><dt>Minimum term</dt><dd>3 months, billed monthly. After that it runs month to month until you cancel. The full rules are in the <a href="terms-of-service.html">terms</a>.</dd></div>
+        <div><dt>Spots</dt><dd>10 at most, so everyone gets real time with me.</dd></div>
+        <div><dt>Coming back from injury?</dt><dd>You need to be cleared to train before we start.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="talk" id="message">
+    <div class="talk-bg" aria-hidden="true"><img src="assets/photo-1on1-talk.jpg" alt="" loading="lazy"></div>
+    <div class="wrap">
+      <h2>Want <em>a spot?</em></h2>
+      <p>Message me on Instagram and we’ll set up a call.</p>
+      <a class="btn btn--gold" href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">Message me</a>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap foot-top">
+    <div class="foot-brand">
+      <img src="assets/oba-horizontal_on-dark.svg" alt="One Better Athletic">
+      <p>1-on-1 online coaching in strength, conditioning and nutrition.</p>
+    </div>
+    <nav class="foot-col" aria-label="Footer">
+      <p class="foot-h">Explore</p>
+      <ul>
+        <li><a href="index.html#who">Who it's for</a></li>
+        <li><a href="index.html#how">How it works</a></li>
+        <li><a href="index.html#coaching">Pricing</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+      </ul>
+    </nav>
+    <div class="foot-col">
+      <p class="foot-h">Contact</p>
+      <ul>
+        <li><a href="index.html#contact">Get in touch</a></li>
+        <li><a href="https://www.instagram.com/onebetterathletic/" target="_blank" rel="noopener">Instagram @onebetterathletic</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap foot-bottom-wrap">
+    <div class="foot-bottom">
+      <span>© 2026 One Better Athletic · <a href="terms-of-service.html">Terms</a> · <a href="privacy-policy.html">Privacy</a> · <a href="cancel.html">Cancel my plan</a></span>
+      <a href="#top">Back to top ↑</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
