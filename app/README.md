@@ -21,6 +21,12 @@ Clients never sign themselves up. The coach adds them and sends the invite link.
 - A missed payment locks a client out until it's paid, unless the coach has set their access to stay open.
 - Stripe: point a webhook at `/api/stripe` for `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated` and `customer.subscription.deleted`, and save its signing secret as `STRIPE_WEBHOOK_SECRET`. Customers are matched to clients by email. Without it, the coach sets payment status by hand.
 
+## Programs and diets
+
+- Saved programs sit under a section, a name, a level and a block number, and each block is usually 4 weeks. `js/library.js` lists them, `js/plan.js` lays a session out, `js/blocks.js` moves blocks in and out of a client's program and carries edits through every week of a block.
+- The saved programs and diet plans live in the database only. This repository is public, so don't add them here.
+- For every change to the app, raise the release number in `index.html` (2 places) and `sw.js`, and add new files to the list in `sw.js`.
+
 ## Test locally
 
 `npx wrangler pages dev . --d1 DB` for the real thing, or any static file server for the demo.

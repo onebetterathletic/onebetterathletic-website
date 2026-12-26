@@ -1,4 +1,5 @@
 // Turns rows copied from Calum's Google Sheets into a program or a meal plan.
+import { coreLast } from './training.js';
 import { DAYS, num, uid } from './util.js';
 
 /** Google Sheets puts tab-separated text on the clipboard, with quotes round cells that hold line breaks. */
@@ -73,6 +74,7 @@ export function parseProgram(text) {
     else if (!program.name && !phase) program.name = title(a);
   }
   program.phases = program.phases.filter(p => p.days.length);
+  for (const d of program.phases.flatMap(p => p.days)) d.exercises = coreLast(d.exercises);
   if (!program.name) program.name = 'New program';
   const count = program.phases.flatMap(p => p.days).reduce((n, d) => n + d.exercises.length, 0);
   return count ? { program, days: program.phases.reduce((n, p) => n + p.days.length, 0), count } : null;

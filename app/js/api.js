@@ -8,7 +8,7 @@ const CACHE = 'oba:cache', OUTBOX = 'oba:outbox';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked: the server copy still saves */ } };
 
-export const S = { demo: false, me: null, docs: [], locked: '', clients: [], templates: [], shared: {}, offline: false, pending: 0 };
+export const S = { demo: false, me: null, docs: [], locked: '', clients: [], templates: [], diets: [], shared: {}, offline: false, pending: 0 };
 
 export class Fail extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
@@ -64,7 +64,7 @@ export async function load() {
 function apply(s) {
   S.me = s.me; S.locked = s.locked || ''; S.shared = s.shared || {};
   S.docs = s.docs || []; S.clients = s.clients || [];
-  S.templates = (s.templates || []).map(t => ({ ...t, data: summary(t.data) }));
+  S.templates = (s.templates || []).map(t => ({ ...t, data: summary(t.data) })); S.diets = s.diets || [];
   for (const p of outbox()) if (p.me === S.me.id) setLocal(S.docs, p.kind, p.id, p.data);
 }
 

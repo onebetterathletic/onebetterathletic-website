@@ -1,11 +1,12 @@
 // The demo: made-up clients and numbers, saved only in this browser.
 import { handle, PHOTOS } from './core.js';
 import { addDays, clone, monday, today, toDate, weekOf } from './util.js';
+import { dietSummary } from './food.js';
 import { summary } from './pack.js';
 import { cuttingDiet, cuttingProgram } from './sample.js';
 import { parseSets, phaseFor } from './training.js';
 
-const KEY = 'oba:demo4';
+const KEY = 'oba:demo5';
 let mem = null;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* keep going in memory */ } };
 function data() {
@@ -30,6 +31,7 @@ const store = {
   docs: async (o, from = '') => clone((data().docs[o] || []).filter(d => d.kind !== 'photo' && (!['log', 'day'].includes(d.kind) || d.id >= from))),
   doc: async (o, k, i) => clone((data().docs[o] || []).find(d => d.kind === k && d.id === i) || null),
   templates: async o => (data().docs[o] || []).filter(d => d.kind === 'template').map(d => ({ kind: d.kind, id: d.id, data: clone(summary(d.data)) })),
+  diets: async o => (data().docs[o] || []).filter(d => d.kind === 'dietplan').map(d => ({ kind: d.kind, id: d.id, data: clone(dietSummary(d.data)) })),
   async put(o, kind, id, value) {
     const list = data().docs[o] ||= [];
     const d = list.find(x => x.kind === kind && x.id === id);
@@ -56,6 +58,15 @@ export async function demoCall(method, path, body) {
 /* ---------- made-up data ---------- */
 function rng(seedNo) { let a = seedNo; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; }
 
+/** One program at three levels in two 4-week blocks, made from the starter program. */
+function demoLibrary() {
+  const base = cuttingProgram(), out = [];
+  for (const level of ['Beginner', 'Intermediate', 'Experienced']) for (const part of [1, 2]) {
+    const ph = base.phases[part - 1] || base.phases[0], cutDown = e => level === 'Beginner' ? { ...e, sets: e.sets.replace(/^(\d+) x/, '3 x') } : { ...e };
+    out.push({ kind: 'template', id: `fat-loss-${level.toLowerCase()}-${part}`, data: { group: 'Men', type: 'Fat Loss', level, part, name: `Fat Loss, ${level}, Block ${part}`, start: '', notes: base.notes || [], phases: [1, 2, 3, 4].map(w => ({ name: `Week ${w}`, from: w, to: w, days: clone(ph.days).slice(0, level === 'Beginner' ? 3 : 9).map((d, i) => ({ ...d, id: `${level[0]}${part}w${w}d${i}`, exercises: d.exercises.map(cutDown) })) })) } });
+  }
+  return [...out, { kind: 'template', id: 'preseason', data: sampleProgram('') }];
+}
 const ex = (tag, name, sets, load, rest = 90, note = '') => ({ id: (tag + name).toLowerCase().replace(/[^a-z0-9]/g, ''), tag, name, sets, load, rest, note, demo: '' });
 function sampleProgram(start) {
   const days = p => [
@@ -96,7 +107,7 @@ function seed() {
     { id: 'theo', role: 'client', name: 'Theo Laurent', email: 'theo@example.com', status: 'active', joined: addDays(start, -40), lastSeen: addDays(t, -6) },
     { id: 'nina', role: 'client', name: 'Nina Park', email: 'nina@example.com', status: 'active', joined: t, lastSeen: t },
   ];
-  const docs = { coach: [{ kind: 'template', id: 'cut8', data: cuttingProgram() }, { kind: 'template', id: 'preseason', data: sampleProgram('') }, { kind: 'shared', id: 'main', data: { whatsapp: '', billing: '', videos: {}, plans: {} } }] };
+  const docs = { coach: [...demoLibrary(), { kind: 'dietplan', id: 'cut2300', data: { ...cuttingDiet(), about: 'Men losing fat on early starts' } }, { kind: 'shared', id: 'main', data: { whatsapp: '', billing: '', videos: {}, plans: {} } }] };
   const person = (id, o) => {
     const r = rng(o.seed), list = docs[id] = [];
     const put = (kind, i, value) => list.push({ kind, id: i, data: value });

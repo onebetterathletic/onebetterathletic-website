@@ -46,7 +46,7 @@ function hero() {
   const act = activeWorkout(), wk = weekSessions(prog, allDocs('log')), next = nextSession(prog, allDocs('log'));
   const links = html`${chain(wk.done.length, wk.planned.length, `${wk.done.length} of ${wk.planned.length} sessions done this week`)}<p class="hero-note">${wk.done.length} of ${wk.planned.length} sessions done this week</p>`;
   if (act) return wrap(photoFor(act.name), html`<h1>${act.name}</h1><p>${((a, t) => a ? `${a} of ${t} sets done.` : 'You’ve started this one.')(act.exercises.flatMap(e => e.sets).filter(x => x.done).length, act.exercises.flatMap(e => e.sets).length)}</p><a class="btn wide" href="#/workout">Carry on</a>${links}`);
-  if (weekNumber(prog) < 1) return wrap('full', html`<h1>Starts ${nice(prog.start, { weekday: 'long' })}</h1><p>${prog.name} begins on ${niceLong(prog.start)}.</p><a class="btn wide" href="#/train">Look through it</a>`);
+  if (weekNumber(prog) < 1) return wrap('full', html`<h1>Starts ${diffDays(today(), prog.start) > 6 ? nice(prog.start) : nice(prog.start, { weekday: 'long' })}</h1><p>${prog.name} begins on ${niceLong(prog.start)}.</p><a class="btn wide" href="#/train">Look through it</a>`);
   if (weekNumber(prog) > lastWeek(prog)) return wrap('full', html`<h1>Program done</h1><p>That’s all ${lastWeek(prog)} weeks of ${prog.name}. Calum will load your next one here.</p><a class="btn btn--glass wide" href="#/progress/strength">See what you gained</a>`);
   const didToday = wk.done.find(l => logDate(l) === today());
   if (!next) return wrap('full', html`<h1>Week done</h1><p>Every session ticked off. Eat, sleep, go again on Monday.</p>${links}`);
