@@ -70,7 +70,7 @@ export function parseProgram(text) {
       day.exercises.push({ id: uid(), tag: t ? t[1] : '', name: (t ? t[2] : a).trim(),
         sets: get(at(/sets|reps/), cols ? 99 : 1), load: get(at(/load|weight|target/), cols ? 99 : 2),
         note: get(at(/note/), 99), demo: /^https:\/\//.test(demo) ? demo : '', rest: num(get(at(/rest/), 99)) || 90 });
-    } else if (/^(how to use|progression|note)/i.test(a)) program.notes.push(...a.replace(/^(how to use|progression|notes?)\s*:\s*/i, '').split(/(?<=\.)\s+/).filter(x => !/yellow|tap ▶/i.test(x)).map(x => x[0].toUpperCase() + x.slice(1)));
+    } else if (/^(how to use|progression|note)/i.test(a)) program.notes.push(...a.replace(/^(how to use|progression|notes?)\s*:\s*/i, '').replace(/\.\s+/g, '.\n').split('\n').filter(x => !/yellow|tap ▶/i.test(x)).map(x => x[0].toUpperCase() + x.slice(1)));
     else if (!program.name && !phase) program.name = title(a);
   }
   program.phases = program.phases.filter(p => p.days.length);

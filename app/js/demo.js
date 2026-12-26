@@ -4,9 +4,9 @@ import { addDays, clone, monday, today, toDate, weekOf } from './util.js';
 import { dietSummary } from './food.js';
 import { summary } from './pack.js';
 import { cuttingDiet, cuttingProgram } from './sample.js';
-import { parseSets, phaseFor } from './training.js';
+import { norm, parseSets, phaseFor } from './training.js';
 
-const KEY = 'oba:demo5';
+const KEY = 'oba:demo6';
 let mem = null;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* keep going in memory */ } };
 function data() {
@@ -97,6 +97,28 @@ function weightsFor(name, scheme, sets, w, strong, r) {
   return sets.map((s, i) => s.type === 'drop' ? Math.round(top * 0.7 / step) * step : /drop set/.test(name) ? Math.max(10, top - i * 10) : pyramid ? top - [10, 5, 0, 0][i] : top);
 }
 
+/** A few real YouTube videos, so the Videos page can be tried out. Name, then the pick and two others: id, title, channel, views. */
+const DEMO_VIDEOS = [
+  ['Back Squat', ['PPmvh7gBTi0', 'Do You Have A Perfect Squat? (Find Out)', 'Jeff Nippard', 15000000], ['BdWvFej9DR0', 'Different squat stances target different muscle groups:', 'ArielYu_Fit', 18000000], ['MLoZuAkIyZI', 'Best Squat Tutorial Ever Made', 'Davis Diley', 10000000]],
+  ['Bench Press', ['_FkbD0FhgVE', 'Perfect Bench Press Form (DO THIS!)', 'Andrew Kwong (DeltaBolic)', 59000000], ['PTzUJkPrrDw', 'Bench Press Form Guide', 'Andrew Kwong (DeltaBolic)', 24000000], ['hWbUlkb5Ms4', 'How To Bench Press With Perfect Technique (5 Steps)', 'Jeff Nippard', 14000000]],
+  ['Lat Pulldown', ['bNmvKpJSWKM', 'The PERFECT Lat Pulldown (DO THIS!)', 'Andrew Kwong (DeltaBolic)', 16000000], ['hnSqbBk15tw', 'Stop Messing Up Your Lat Pulldowns', 'Jeff Nippard', 16000000], ['S481pmnNTYY', 'FIX THIS Lat Pulldown Mistake', 'Andrew Kwong (DeltaBolic)', 13000000]],
+  ['Pallof Press', ['nQMSMaPm9PA', 'How to Actually Target Your Whole Core with Pallof Press. Training program link ', 'Gymbro001 | Workout Form & Muscle Growth', 185000], ['CEvBwkCxP1o', 'Try this pallof press for great rotational strength for athletes or anyone', 'Dr. Rob Jones', 311000], ['P1H4IzD9rbQ', 'How to PROPERLY Pallof Press', 'Colossus Fitness', 132000]],
+  ['Romanian Deadlift', ['5rIqP63yWFg', 'RDL Tutorial: 3 Simple Steps', 'Davis Diley', 11000000], ['CBOhr6H7BEY', 'RDL Tips', 'ArielYu_Fit', 7200000], ['Wou9zVQrAfs', 'Romanian vs Stiff-Leg Deadlift (KNOW THE DIFFERENCE!)', 'Andrew Kwong (DeltaBolic)', 6600000]],
+  ['Side Plank', ['fzLeV8X0Gb8', 'Side Plank', 'Onnit Academy', 922000], ['Ye7G1wQCMgk', 'Side Plank Form Fix (Most People Do This WRONG)', 'jackedaakash', 418000]],
+  ['Sled Push', ['irHpYfOVReY', 'Hyrox sled push dos & don’ts', 'Rachelokfit', 151000], ['NbssXzTxZxU', 'Don’t let the sled push ruin your Hyrox race', 'Lhea Terzaki', 25000], ['kkbK5xuLwE0', 'This Woman’s Strength Is INSANE! Heavy Sled Push', 'ATHENA MUSCLE OFFICIAL', 30000]],
+  ['Trap Bar Deadlift', ['kpyCkyVIxjI', 'How to Do a Trap Bar Deadlift', 'Phil Daru', 213549], ['y5yEmMKdW6I', 'Trap Bar Deadlift Form Guide: Setup & Technique Tips', 'Pure Motion Fitness', 17123], ['vxLvY_gLcjs', 'Trap Bar Deadlift: Proper Form (Hex Bar)', 'Train with Erika', 9900]],
+  ['Bulgarian Split Squat', ['uBSoEWZu07k', 'Bulgarian Split Squat – Key Tips for Glute-Focused', 'ArielYu_Fit', 7700000], ['uODWo4YqbT8', 'How to Bulgarian Split Squat | 3 Simple Steps', 'Davis Diley', 7100000], ['or1frhkjBDc', 'Bulgarian Split Squat Setup & Form Tips (DO THIS!)', 'Andrew Kwong (DeltaBolic)', 6600000]],
+  ['Wall Sit', ['RIFMRMwCUjE', 'Wall Sit | Leg Strength Exercise for Adults 40+', 'Train With David P', 254000], ['x51GG9ZbghU', 'Wall Sit Progression for Women Over 40 | 4 Levels From Beginner to Single-Leg', 'Women’s Strength Academy NYC', 69000], ['WHy4tF8mtlw', 'Wall Sits: 5 Powerful Benefits for Stronger Legs, Knee Stability & Healthy Aging', 'Ladyshieldssfit', 43000]],
+  ['Leg Extension', ['iQ92TuvBqRo', 'The Perfect Leg Extension', 'Andrew Kwong (DeltaBolic)', 9400000], ['ztNBgrGy6FQ', 'A Better Way To Do Leg Extensions', 'Jeff Nippard', 10000000], ['b9i5mXA_qsk', 'Leg Extension Mistakes (FIX THESE!)', 'Andrew Kwong (DeltaBolic)', 7300000]],
+  ['Arnold Press', ['GQw1vg_aFjY', '"Common Arnold Press Mistakes You Must Avoid!"', 'KC FITNESS', 132000], ['_96_cVzpPGE', 'Let’s talk about the Arnold Press @ArnoldSchwarzenegger The best exercise for sh', 'Ulisses World', 16000], ['JCKxzc08S00', 'How To: Standing Arnold Press', 'Tom Houpt', 10000]],
+  ['Renegade Row', ['0lj8lL2p9Z0', 'Renegade Rows Pro Tip', 'Mobility Doc', 31000], ['V7lEcsoQYhM', 'Pro Tip - Renegade Rows', 'Mobility Doc', 29000], ['p5l2Qe6r9dw', 'Renegade Row to Push Up', 'FIT Sisters - Lucy & Rosie', 15000]],
+  ['Upright Row', ['nKTV99_OH3k', '"Top 5 Upright Row Mistakes to Avoid | Improve Your Form Fast!"', 'KC FITNESS', 11000000], ['pK-oFqPIsv4', 'Upright Rows: Stay Injury Free', 'Hazzytrainer', 668000], ['ud9mCf6i_D4', 'Upright Rows: Avoid This', 'Hazzytrainer', 515000]],
+];
+const demoVideos = () => ({
+  videos: Object.fromEntries(DEMO_VIDEOS.map(([name, [id]], i) => [norm(name), { name, url: `https://www.youtube.com/shorts/${id}`, ...(i < 3 && { ok: 1 }) }])),
+  options: { picks: Object.fromEntries(DEMO_VIDEOS.map(([name, ...v]) => [norm(name), v.map(x => x[0])])), info: Object.fromEntries(DEMO_VIDEOS.flatMap(([, ...v]) => v.map(([id, ...rest]) => [id, [...rest, 1]]))) },
+});
+
 function seed() {
   const t = today(), thisMon = monday(t), start = addDays(thisMon, -28);
   const users = [
@@ -107,7 +129,7 @@ function seed() {
     { id: 'theo', role: 'client', name: 'Theo Laurent', email: 'theo@example.com', status: 'active', joined: addDays(start, -40), lastSeen: addDays(t, -6) },
     { id: 'nina', role: 'client', name: 'Nina Park', email: 'nina@example.com', status: 'active', joined: t, lastSeen: t },
   ];
-  const docs = { coach: [...demoLibrary(), { kind: 'dietplan', id: 'cut2300', data: { ...cuttingDiet(), about: 'Men losing fat on early starts' } }, { kind: 'shared', id: 'main', data: { whatsapp: '', billing: '', videos: {}, plans: {} } }] };
+  const docs = { coach: [...demoLibrary(), { kind: 'dietplan', id: 'cut2300', data: { ...cuttingDiet(), about: 'Men losing fat on early starts' } }, { kind: 'shared', id: 'main', data: { whatsapp: '', billing: '', videos: demoVideos().videos, plans: {} } }, { kind: 'shared', id: 'options', data: demoVideos().options }] };
   const person = (id, o) => {
     const r = rng(o.seed), list = docs[id] = [];
     const put = (kind, i, value) => list.push({ kind, id: i, data: value });
