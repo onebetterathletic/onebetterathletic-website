@@ -3,7 +3,7 @@ import { S, allDocs, getDoc, read, save, write } from './api.js';
 import { can, plan } from './access.js';
 import { closeSheet, go, on, render, sheet, toast, bar, chain } from './ui.js';
 import { $, ago, firstName, html, icon, readKg, showKg, sum, today, clamp } from './util.js';
-import { allDays, bestOf, currentProgram, exerciseHistory, groups, lastTime, nextLoad, norm, parseSets, upNext, volume, weekNumber, clampWeek, weekSessions, e1rm } from './training.js';
+import { allDays, bestOf, currentProgram, exerciseHistory, groupKind, groups, lastTime, nextLoad, norm, parseSets, setAmount, upNext, volume, weekNumber, clampWeek, weekSessions, e1rm } from './training.js';
 import { watchButton } from './video.js';
 
 const KEY = 'oba:active';
@@ -19,7 +19,7 @@ export function beginWorkout(day) {
   const logs = allDocs('log');
   let id = today(), n = 2;
   while (logs.some(l => l.id === id && l.data.finished)) id = `${today()}-${n++}`;
-  A = { me: S.me.id, id, pid: program.pid || '', dayId: day.id, name: day.name, warmup: day.warmup, week: clampWeek(program, weekNumber(program)), planned: weekSessions(program, logs).planned.length, started: Date.now(), warm: false, open: {},
+  A = { me: S.me.id, id, pid: program.pid || '', dayId: day.id, name: day.name, warmup: day.warmup, cooldown: day.cooldown, week: clampWeek(program, weekNumber(program)), planned: weekSessions(program, logs).planned.length, started: Date.now(), warm: false, cool: false, open: {},
     exercises: day.exercises.map(e => ({ ...e, sets: parseSets(e.sets).map(t => ({ ...t, kg: null, got: null, done: false })), scheme: e.sets })) };
   finished = null; seen = null;
   unlockSound();
@@ -27,7 +27,7 @@ export function beginWorkout(day) {
   go('#/workout');
 }
 const record = done => ({ dayId: A.dayId, pid: A.pid || '', name: A.name, week: A.week, planned: A.planned, started: A.started, finished: done, minutes: Math.max(1, Math.round(((A.last || Date.now()) - A.started) / 60000)),
-  exercises: A.exercises.map(e => ({ id: e.id, name: e.name, scheme: e.scheme, sets: e.sets.map(s => s.secs ? { kg: s.kg, secs: s.got ?? s.secs, done: s.done } : { kg: s.kg, reps: s.got ?? s.reps ?? null, done: s.done }) })) });
+  exercises: A.exercises.map(e => ({ id: e.id, name: e.name, scheme: e.scheme, sets: e.sets.map(s => s.secs ? { kg: s.kg, secs: s.got ?? s.secs, done: s.done } : { kg: s.kg, reps: s.got ?? s.reps ?? null, ...(s.unit && { unit: s.unit }), ...(s.text && s.got == null && { text: s.text }), done: s.done }) })) });
 
 let seen = null; // last-time lookups for this workout
 function history(e) {
@@ -46,13 +46,12 @@ function ghost(e, i) {
   const p = prev && (prev.sets[i] || prev.sets.at(-1));
   return p && p.kg != null ? p.kg + (up || 0) : null;
 }
-const setText = s => s.secs ? `${s.secs}s` : `${s.reps ?? '-'}`;
 function lastLine(e) {
   const { prev } = history(e);
-  if (!prev) return e.sets.some(s => s.secs) || /body\s?weight/i.test(e.load || '') ? 'First time doing this one.' : 'First time doing this one. Start with a weight you can control.';
+  if (!prev) return e.sets.some(s => s.secs || s.unit) || /body\s?weight/i.test(e.load || '') ? 'First time doing this one.' : 'First time doing this one. Start with a weight you can control.';
   const u = units(), kgs = [...new Set(prev.sets.map(s => s.kg))];
-  if (kgs.length === 1) return `Last time: ${kgs[0] ? showKg(kgs[0], u) + ' ' + u + ' for ' : ''}${prev.sets.map(setText).join(', ')}`;
-  return `Last time: ${prev.sets.map(s => `${showKg(s.kg, u) || '-'} x ${setText(s)}`).join(', ')}`;
+  if (kgs.length === 1) return `Last time: ${kgs[0] ? showKg(kgs[0], u) + ' ' + u + ' for ' : ''}${prev.sets.map(setAmount).join(', ')}`;
+  return `Last time: ${prev.sets.map(s => `${showKg(s.kg, u) || '-'} x ${setAmount(s)}`).join(', ')}`;
 }
 const allSets = () => A.exercises.flatMap(e => e.sets);
 
@@ -68,29 +67,33 @@ export function workoutScreen() {
       <button class="btn btn--small ${done === total ? '' : 'btn--ghost'}" data-do="askFinish">Finish</button>${bar(done, total, `${done} of ${total} sets done`)}</header>
     <main id="main" tabindex="-1" class="gym-main">
     ${allDocs('log').some(l => l.data.finished) ? '' : html`<section class="hint"><h3>Your first workout</h3><ul><li>${icon('edit')}Type the weight you used. Next time it’s filled in for you.</li><li>${icon('check')}Tap the tick after each set. Your rest timer starts by itself.</li><li>${icon('play')}Not sure how to do one? Tap Watch.</li></ul></section>`}
-    ${A.warmup ? html`<button class="warm ${A.warm ? 'is-done' : ''}" id="warm" data-do="tickWarm" aria-pressed="${String(A.warm)}"><span class="tick ${A.warm ? 'on' : ''}">${icon('check')}</span><span><b>Warm-up</b>${A.warmup}</span></button>` : ''}
+    ${routine('warm', 'Warm-up', A.warmup)}
     ${gs.map((g, i) => groupCard(g, i, current))}
+    ${routine('cool', 'Cool-down', A.cooldown)}
     <button class="btn wide" data-do="askFinish">Finish workout</button></main>
     <div id="rest" class="rest" ${A.timer ? '' : 'hidden'}>${restBar()}</div>`;
 }
+const routine = (k, name, text) => text ? html`<button class="warm ${A[k] ? 'is-done' : ''}" id="${k}" data-do="tickRoutine" data-k="${k}" aria-pressed="${String(!!A[k])}"><span class="tick ${A[k] ? 'on' : ''}">${icon('check')}</span><span><b>${name}</b>${text.split('\n').map(x => html`<span>${x}</span>`)}</span></button>` : '';
 function groupCard(g, i, current) {
   const complete = g.items.every(e => e.sets.every(s => s.done));
   if (complete && !A.open[g.key]) return html`<button class="gdone" id="g-${g.key}" data-do="openGroup" data-k="${g.key}"><span class="tick on">${icon('check')}</span><span>${g.items.map(e => e.name).join(' + ')}</span><small>Edit</small></button>`;
-  const rest = Math.max(...g.items.map(e => e.rest || 0));
+  const rest = Math.max(...g.items.map(e => e.rest || 0)), kind = groupKind(g.items);
   return html`<section class="group ${i === current ? 'is-now' : ''}" id="group-${g.key}">
-    ${g.items.length > 1 ? html`<p class="pair"><b>${g.items.length === 2 ? 'Superset' : 'Circuit'}</b>. One set of each, back to back, then rest ${restText(rest)}.</p>` : ''}
+    ${kind.amrap ? html`<p class="pair"><b>${kind.label}</b>. Go down the list, then start again from the top. Tick each one on your first round, and put how many rounds you got in the note at the end.</p>`
+      : g.items.length > 1 ? html`<p class="pair"><b>${kind.label}</b>. One set of each, back to back${rest ? `, then rest ${restText(rest)}` : ', no rest in between'}.</p>` : ''}
     ${g.items.map(exercise)}</section>`;
 }
 const restText = s => s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} sec` : ''}` : `${s} sec`;
+const COLUMN = { m: 'Metres', km: 'Km', laps: 'Laps', cal: 'Cals' };
 function exercise(e) {
-  const u = units(), { up } = history(e), timed = e.sets.some(s => s.secs);
+  const u = units(), { up } = history(e), timed = e.sets.some(s => s.secs), what = timed ? 'Sec' : COLUMN[e.sets[0].unit] || 'Reps';
   return html`<article class="exc" data-ex="${e.id}"><header><h2>${e.name}</h2>${watchButton(e)}</header>
     <p class="target"><b>${e.scheme || 'As written'}</b>${e.load ? html` · ${e.load}` : ''}</p>${e.note ? html`<p class="cue">${e.note}</p>` : ''}
     <p class="last">${lastLine(e)}${history(e).prev ? html` <button data-do="liftHistory" data-name="${e.name}">All</button>` : ''}</p>${up ? html`<p class="up">${icon('up')} You hit every rep last time, so go up ${showKg(up, u)} ${u}.</p>` : ''}
-    <div class="sets"><div class="row rowhead"><span>Set</span><span>${u}</span><span>${timed ? 'Sec' : 'Reps'}</span><span class="sr">Done</span></div>
+    <div class="sets"><div class="row rowhead"><span>Set</span><span>${u}</span><span>${what}</span><span class="sr">Done</span></div>
     ${e.sets.map((s, i) => html`<div class="row ${s.done ? 'is-done' : ''}"><span class="n">${s.type === 'drop' ? 'Drop' : i + 1}</span>
       <input id="kg-${e.id}-${i}" inputmode="decimal" autocomplete="off" data-select data-change="setKg" data-i="${i}" aria-label="${e.name}, set ${i + 1}, weight in ${u}" value="${s.kg != null ? showKg(s.kg, u) : ''}" placeholder="${showKg(ghost(e, i), u) || '–'}">
-      <input id="rp-${e.id}-${i}" inputmode="numeric" autocomplete="off" data-select data-change="setReps" data-i="${i}" aria-label="${e.name}, set ${i + 1}, ${s.secs ? 'seconds' : 'reps'}" value="${s.got ?? ''}" placeholder="${s.secs || s.reps || '–'}">
+      <input id="rp-${e.id}-${i}" class="${s.text?.length > 7 ? 'long' : ''}" inputmode="numeric" autocomplete="off" data-select data-change="setReps" data-i="${i}" aria-label="${e.name}, set ${i + 1}, ${s.secs ? 'seconds' : what.toLowerCase()}" value="${s.got ?? ''}" placeholder="${s.secs || s.reps || (s.text?.length < 10 ? s.text : '–')}">
       ${s.secs && !s.done ? html`<button class="tickbtn go" id="tk-${e.id}-${i}" data-do="startWork" data-i="${i}" aria-label="Start the ${s.secs} second timer for set ${i + 1}">${icon('play')}</button>`
       : html`<button class="tickbtn ${s.done ? 'on' : ''}" id="tk-${e.id}-${i}" data-do="tickSet" data-i="${i}" aria-pressed="${String(s.done)}" aria-label="Set ${i + 1} done">${icon('check')}</button>`}</div>`)}
     </div><button class="addset" data-do="addSet">${icon('plus')} Add a set</button></article>`;
@@ -161,7 +164,7 @@ function finishSet(e, i) {
 }
 on({
   leaveWorkout: () => go('#/today'),
-  tickWarm() { A.warm = !A.warm; write(KEY, A); render(); },
+  tickRoutine(el) { A[el.dataset.k] = !A[el.dataset.k]; write(KEY, A); render(); },
   openGroup(el) { A.open[el.dataset.k] = true; render(); },
   setKg(el) { const e = exOf(el), i = +el.dataset.i; e.sets[i].kg = readKg(el.value, units()); store();
     e.sets.forEach((s, j) => { const n = $(`#kg-${CSS.escape(e.id)}-${j}`); if (n && s.kg == null) n.placeholder = showKg(ghost(e, j), units()) || '–'; }); },
@@ -172,7 +175,7 @@ on({
     if (e.sets[i].done) { e.sets[i].done = false; setTimer(null); store(); render(); } else finishSet(e, i);
   },
   startWork(el) { unlockSound(); const e = exOf(el), i = +el.dataset.i, secs = e.sets[i].got || e.sets[i].secs; setTimer({ kind: 'work', ex: e.id, i, total: secs, end: Date.now() + secs * 1000 }); },
-  addSet(el) { const e = exOf(el), last = e.sets.at(-1); e.sets.push({ target: last.target, reps: last.reps, secs: last.secs, kg: null, got: null, done: false }); A.open[groups(A).find(g => g.items.includes(e)).key] = true; store(); render(); },
+  addSet(el) { const e = exOf(el), last = e.sets.at(-1); e.sets.push({ target: last.target, reps: last.reps, secs: last.secs, unit: last.unit, text: last.text, kg: null, got: null, done: false }); A.open[groups(A).find(g => g.items.includes(e)).key] = true; store(); render(); },
   restBy(el) { A.timer.end += +el.dataset.s * 1000; A.timer.total = Math.max(A.timer.total, left()); setTimer(left() > 0 ? A.timer : null); },
   skipRest: () => endTimer(false),
   askFinish() {
@@ -185,7 +188,7 @@ on({
   },
   liftHistory(el) {
     const u = units(), h = exerciseHistory(allDocs('log')).find(x => x.key === norm(el.dataset.name));
-    sheet(el.dataset.name, html`<p class="muted">What you did last time, and the times before.</p><ul class="card list">${h.sessions.slice(-8).reverse().map(x => html`<li class="exlog"><b>${ago(x.date)}</b><span class="muted">${x.scheme}</span><div class="chips">${x.sets.map(q => html`<span>${q.kg ? html`<b>${showKg(q.kg, u)}</b> x ` : ''}${q.secs ? `${q.secs} sec` : q.reps ?? '–'}</span>`)}</div></li>`)}</ul>`);
+    sheet(el.dataset.name, html`<p class="muted">What you did last time, and the times before.</p><ul class="card list">${h.sessions.slice(-8).reverse().map(x => html`<li class="exlog"><b>${ago(x.date)}</b><span class="muted">${x.scheme}</span><div class="chips">${x.sets.map(q => html`<span>${q.kg ? html`<b>${showKg(q.kg, u)}</b> x ` : ''}${setAmount(q)}</span>`)}</div></li>`)}</ul>`);
   },
   dropWorkout() { A = null; write(KEY, null); letSleep(); closeSheet(); go('#/train'); },
   saveWorkout(f) {

@@ -4,11 +4,12 @@ import { S, call, coachSave, load, saveShared, setLocal } from './api.js';
 import { FEATURES, PLANS, planWith } from './core.js';
 import { cost, recipeGaps, shoppingList } from './food.js';
 import { quote } from './client.js';
+import { summary } from './pack.js';
 import { cellsFromHtml, parseDiet, parseProgram, toText } from './parse.js';
 import { profile } from './profile.js';
 import { active, avatar, checkinCard, doc, docs, facts, find, flags, notesWaiting, pct, planOf, replyBox, setEditing, signed, statusPill, unanswered } from './roster.js';
 import { STARTER_DIETS, STARTER_PROGRAMS } from './sample.js';
-import { allDays, clampWeek, currentProgram, lastWeek, logDate, norm, parseSets, phaseFor, weekNumber } from './training.js';
+import { allDays, clampWeek, currentProgram, lastWeek, logDate, norm, parseSets, phaseFor, weekNumber, weeksText } from './training.js';
 import { chain, closeSheet, confirmSheet, empty, go, on, render, seg, sheet, toast } from './ui.js';
 import { $, addDays, ago, clone, diffDays, firstName, html, icon, monday, nice, num, sum, today, uid } from './util.js';
 import { player, searchUrl, youtubeId } from './video.js';
@@ -65,7 +66,7 @@ function inbox() {
 /* ---------- Videos ---------- */
 /** Every exercise in any program, with the video each client gets when they tap Watch. */
 function exerciseNames() {
-  const map = new Map(), add = p => p && allDays(p).forEach(d => d.exercises.forEach(e => { const k = norm(e.name), had = map.get(k) || { key: k, name: e.name, demo: '' }; if (youtubeId(e.demo)) had.demo = e.demo; map.set(k, had); }));
+  const map = new Map(), add = p => p && summary(p).names.forEach(n => { const [name, demo] = [n].flat(), k = norm(name), had = map.get(k) || { key: k, name, demo: '' }; if (youtubeId(demo)) had.demo = demo; map.set(k, had); });
   S.templates.forEach(t => add(t.data)); STARTER_PROGRAMS.forEach(t => add(t.make())); S.clients.forEach(c => { add(doc(c, 'program')); docs(c, 'pastprogram').forEach(p => add(p.data)); });
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -91,38 +92,55 @@ function settings() {
 let draft = null; // { key, program, kind }
 export const unsavedProgram = () => !!draft?.dirty;
 let fresh = false; // true when he's loading the next program rather than editing this one
-const blankDay = n => ({ id: uid(), name: `Day ${n}`, warmup: '', exercises: [blankEx()] });
+const blankDay = n => ({ id: uid(), name: `Day ${n}`, warmup: '', cooldown: '', exercises: [blankEx()] });
 const blankEx = () => ({ id: uid(), tag: '', name: '', sets: '3 x 10', load: '', rest: 90, note: '', demo: '' });
+/* Saved programs come as a short summary, because a long one is big. The whole thing is fetched the first time it's opened. */
+const whole = new Map();
+async function wholeProgram(id) { if (!whole.has(id)) whole.set(id, (await call('GET', '/template/' + id)).program); return whole.get(id); }
+async function saveTemplate(id, P) { await call('PUT', '/doc', { kind: 'template', id, data: P }); whole.set(id, clone(P)); setLocal(S.templates, 'template', id, summary(P)); }
+let opening = '';
 function openDraft(kind, id) {
   const key = kind + ':' + id;
   if (draft?.key === key) return draft;
-  const src = kind === 'template' ? S.templates.find(t => t.id === id)?.data : doc(find(id), 'program');
+  if (kind === 'template' && !whole.has(id) && S.templates.some(t => t.id === id)) {
+    if (opening !== id) { opening = id; wholeProgram(id).then(render, e => { toast(e.message); go('#/programs'); }).finally(() => { opening = ''; }); }
+    return null;
+  }
+  const src = kind === 'template' ? whole.get(id) : doc(find(id), 'program');
   draft = { key, kind, id, program: src && !fresh ? clone(src) : null, phase: src && src.start ? Math.max(0, src.phases.indexOf(phaseFor(src, clampWeek(src, weekNumber(src))))) : 0, dirty: false };
   return draft;
 }
+/** True when every week is written out on its own, like his long programs. */
+const weekly = P => P.phases.length > 1 && P.phases.every(x => x.from === x.to);
 const starters = () => STARTER_PROGRAMS.map(t => ({ id: t.id, p: t.make() })).filter(t => !S.templates.some(x => x.data.name === t.p.name));
+let progSearch = '';
+const saved = () => [...S.templates].sort((a, b) => a.data.name.localeCompare(b.data.name));
+const shape = ({ weeks, days: [min, max] }) => `${weeks} ${weeks === 1 ? 'week' : 'weeks'}, ${min === max ? max : `${min} to ${max}`} ${max === 1 ? 'day' : 'days'} a week`;
+const findBox = n => html`<div class="row-between wrap"><p><b>${n}</b> saved programs</p><input id="pfind" type="search" class="find" data-input="findProgram" value="${progSearch}" placeholder="Find a program" aria-label="Find a program"></div>`;
 function programs() {
-  return html`${head('Programs', 'Saved programs you can load for any client', '', html`<button class="btn btn--small" data-do="newTemplate">${icon('plus')} New</button>`)}<div class="page">${S.templates.length ? html`<ul class="card list">${S.templates.map(t => html`<li><a class="linkrow" href="#/template/${t.id}"><span><b>${t.data.name}</b><span>${lastWeek(t.data)} weeks, ${Math.max(...t.data.phases.map(p => p.days.length))} days a week</span></span>${icon('right', 'go')}</a></li>`)}</ul>` : empty('No saved programs', 'Paste one from Google Sheets, or save a client’s program from its edit screen.')}${starters().length ? html`<section><div class="sec-head"><h2>From your Google Sheets</h2></div><ul class="card list">${starters().map(t => html`<li><button class="linkrow" data-do="addStarter" data-id="${t.id}"><span><b>${t.p.name}</b><span>${lastWeek(t.p)} weeks, ${t.p.phases[0].days.length} days a week. Tap to save it here, then edit it how you like</span></span>${icon('plus', 'go')}</button></li>`)}</ul></section>` : ''}</div>`;
+  return html`${head('Programs', 'Saved programs you can load for any client', '', html`<button class="btn btn--small" data-do="newTemplate">${icon('plus')} New</button>`)}<div class="page">${S.templates.length > 8 ? findBox(S.templates.length) : ''}${S.templates.length ? html`<ul class="card list progs-list">${saved().map(t => html`<li data-name="${t.data.name.toLowerCase()}" ${progSearch && !t.data.name.toLowerCase().includes(progSearch) ? 'hidden' : ''}><a class="linkrow" href="#/template/${t.id}"><span><b>${t.data.name}</b><span>${shape(t.data)}</span></span>${icon('right', 'go')}</a></li>`)}</ul>` : empty('No saved programs', 'Paste one from Google Sheets, or save a client’s program from its edit screen.')}${starters().length ? html`<section><div class="sec-head"><h2>From your Google Sheets</h2></div><ul class="card list">${starters().map(t => html`<li><button class="linkrow" data-do="addStarter" data-id="${t.id}"><span><b>${t.p.name}</b><span>${shape(summary(t.p))}. Tap to save it here, then edit it how you like</span></span>${icon('plus', 'go')}</button></li>`)}</ul></section>` : ''}</div>`;
 }
 function programEditor(kind, id) {
   const c = kind === 'program' && find(id);
   if (kind === 'program' && !c) return clients();
-  const d = openDraft(kind, id), back = c ? `#/client/${id}/program` : '#/programs', P = d.program;
+  const d = openDraft(kind, id), back = c ? `#/client/${id}/program` : '#/programs';
+  if (!d) return html`${head('Saved program', '', back)}<div class="page">${empty('Opening it', 'Long programs take a second.')}</div>`;
+  const P = d.program;
   if (!P) return html`${head(fresh && c ? 'The next program' : 'Add a program', c ? `For ${c.user.name}${fresh ? '. The one they’re on moves to their past programs, with everything they logged on it.' : ''}` : '', back)}<div class="page"><section class="card pad stack"><h3>Paste from Google Sheets</h3><p class="muted">Open the program tab, select all the rows, copy, then paste here. Blocks, days, supersets, sets, loads and your YouTube links fill in by themselves.</p>${pasteForm('pasteProgram')}</section>
     ${kind === 'program' ? html`<section class="card pad stack"><h3>Load a saved one</h3>${sourceList(id)}</section>` : ''}<section class="card pad stack"><h3>Start from scratch</h3><button class="btn btn--line" data-do="blankProgram">Build it here</button></section></div>`;
   const ph = P.phases[d.phase] || P.phases[0], pi = P.phases.indexOf(ph);
   return html`${head(c ? firstName(c.user.name) + '’s program' : 'Saved program', '', back)}<div class="page page--ed"><section class="card pad stack"><label>Program name<input id="pn" value="${P.name}" data-input="edProg" data-f="name"></label>
       ${c ? html`<label>Week 1 starts<input id="ps" type="date" value="${P.start || ''}" data-change="edProg" data-f="start"><small>${doc(c, 'program') && doc(c, 'program').pid !== P.pid ? 'Pick a later Monday and they finish the one they’re on first.' : 'Best on a Monday. Weeks run Monday to Sunday.'}</small></label>` : ''}<label>Notes they can read, one per line<textarea id="pnotes" rows="3" data-input="edNotes">${(P.notes || []).join('\n')}</textarea></label></section>
-    <div class="row-between wrap">${seg(P.phases.map((x, i) => [String(i), `Weeks ${x.from}–${x.to}`]), String(pi), 'pickPhase')}<button class="btn btn--small btn--line" data-do="addPhase">${icon('plus')} Add a block</button></div>
-    <section class="card pad stack"><label>Block name<input id="phn" value="${ph.name}" data-input="edPhase" data-f="name"></label><div class="two"><label>From week<input id="phf" inputmode="numeric" value="${ph.from}" data-change="edPhase" data-f="from"></label><label>To week<input id="pht" inputmode="numeric" value="${ph.to}" data-change="edPhase" data-f="to"></label></div>${P.phases.length > 1 ? html`<button class="linkbtn danger" data-do="dropPhase">Remove this block</button>` : ''}</section>
-    ${ph.days.map((day, di) => html`<section class="card ed-day" data-day="${di}"><header class="pad"><label>Day ${di + 1}<input id="dn-${day.id}" value="${day.name}" data-input="edDay" data-f="name"></label><label>Warm-up<input id="dw-${day.id}" value="${day.warmup}" data-input="edDay" data-f="warmup" placeholder="Bike 5 min, light sets"></label></header>
+    <div class="row-between wrap"><div class="wraps">${seg(P.phases.map((x, i) => [String(i), weeksText(x.from, x.to)]), String(pi), 'pickPhase')}</div><button class="btn btn--small btn--line" data-do="addPhase">${icon('plus')} ${weekly(P) ? 'Add a week' : 'Add a block'}</button></div>
+    <section class="card pad stack"><label>Block name<input id="phn" value="${ph.name}" data-input="edPhase" data-f="name"></label><div class="two"><label>From week<input id="phf" inputmode="numeric" value="${ph.from}" data-change="edPhase" data-f="from"></label><label>To week<input id="pht" inputmode="numeric" value="${ph.to}" data-change="edPhase" data-f="to"></label></div>${P.phases.length > 1 ? html`<button class="linkbtn danger" data-do="dropPhase">Remove this ${weekly(P) ? 'week' : 'block'}</button>` : ''}</section>
+    ${ph.days.map((day, di) => html`<section class="card ed-day" data-day="${di}"><header class="pad"><label>Day ${di + 1}<input id="dn-${day.id}" value="${day.name}" data-input="edDay" data-f="name"></label>${[['warmup', 'Warm-up, one thing per line', 'Bike 5 min\nLight sets'], ['cooldown', 'Cool-down, one thing per line', 'Hamstring stretch 2 x 30 sec']].map(([k, l, ph2]) => html`<label>${l}<textarea id="d-${k}-${day.id}" rows="${Math.min(7, Math.max(2, (day[k] || '').split('\n').length))}" data-input="edDay" data-f="${k}" placeholder="${ph2}">${day[k] || ''}</textarea></label>`)}</header>
       <div class="ed-head" aria-hidden="true"><span>Order</span><span>Exercise</span><span>Sets x reps</span><span>Load or cue</span><span>Rest (sec)</span></div>
-      ${day.exercises.map((e, i) => { const n = parseSets(e.sets).length; const f = (k, l, ph2, mode = '') => html`<label class="f-${k}"><span>${l}</span><input id="e-${e.id}-${k}" value="${e[k] ?? ''}" data-input="edEx" data-f="${k}" data-i="${i}" placeholder="${ph2}" ${mode ? 'inputmode=numeric' : ''} autocomplete="off"></label>`; return html`<div class="ed-ex">${f('tag', 'Order', 'A1')}${f('name', 'Exercise', 'Back Squat')}${f('sets', 'Sets x reps', '4 x 8')}${f('load', 'Load or cue', 'Moderate')}${f('rest', 'Rest (sec)', '90', 'n')}<div class="ed-tools"><button class="iconbtn" data-do="moveEx" data-i="${i}" data-n="-1" aria-label="Move ${e.name} up" ${i ? '' : 'disabled'}>${icon('up')}</button><button class="iconbtn flip" data-do="moveEx" data-i="${i}" data-n="1" aria-label="Move ${e.name} down" ${i < day.exercises.length - 1 ? '' : 'disabled'}>${icon('up')}</button><button class="iconbtn" data-do="exMore" data-i="${i}" aria-label="More for ${e.name}">${icon('edit')}</button><button class="iconbtn" data-do="dropEx" data-i="${i}" aria-label="Remove ${e.name}">${icon('close')}</button></div></div>`; })}
+      ${day.exercises.map((e, i) => { const f = (k, l, ph2, mode = '') => html`<label class="f-${k}"><span>${l}</span><input id="e-${e.id}-${k}" value="${e[k] ?? ''}" data-input="edEx" data-f="${k}" data-i="${i}" placeholder="${ph2}" ${mode ? 'inputmode=numeric' : ''} autocomplete="off"></label>`; return html`<div class="ed-ex">${f('tag', 'Order', 'A1')}${f('name', 'Exercise', 'Back Squat')}${f('sets', 'Sets x reps', '4 x 8')}${f('load', 'Load or cue', 'Moderate')}${f('rest', 'Rest (sec)', '90', 'n')}<div class="ed-tools"><button class="iconbtn" data-do="moveEx" data-i="${i}" data-n="-1" aria-label="Move ${e.name} up" ${i ? '' : 'disabled'}>${icon('up')}</button><button class="iconbtn flip" data-do="moveEx" data-i="${i}" data-n="1" aria-label="Move ${e.name} down" ${i < day.exercises.length - 1 ? '' : 'disabled'}>${icon('up')}</button><button class="iconbtn" data-do="exMore" data-i="${i}" aria-label="More for ${e.name}">${icon('edit')}</button><button class="iconbtn" data-do="dropEx" data-i="${i}" aria-label="Remove ${e.name}">${icon('close')}</button></div></div>`; })}
       <div class="pad row-between"><button class="linkbtn" data-do="addEx">${icon('plus')} Add exercise</button>${ph.days.length > 1 ? html`<button class="linkbtn danger" data-do="dropDay">Remove day</button>` : ''}</div></section>`)}
     <button class="btn btn--line wide" data-do="addDay">${icon('plus')} Add a day</button><p class="muted small">Give two exercises the same letter, like A1 and A2, and the app runs them as a superset.</p>
     <div class="savebar"><button class="btn" data-do="saveProgram">Save${c ? ` for ${firstName(c.user.name)}` : ''}</button>${c ? html`<button class="btn btn--line" data-do="saveAsTemplate">Save a copy</button>` : html`<button class="btn btn--line" data-do="askDropTemplate">Delete</button>`}<button class="btn btn--quiet" data-do="replaceProgram">Paste a new one</button></div></div>`;
 }
-const sourceList = id => { const src = [...S.templates.map(t => ({ k: 't:' + t.id, n: t.data.name, s: 'Saved program' })), ...starters().map(t => ({ k: 's:' + t.id, n: t.p.name, s: 'From your Google Sheets' })), ...active().filter(c => c.user.id !== id && doc(c, 'program')).map(c => ({ k: 'c:' + c.user.id, n: doc(c, 'program').name, s: 'From ' + c.user.name }))];
+const sourceList = id => { const src = [...saved().map(t => ({ k: 't:' + t.id, n: t.data.name, s: shape(t.data) })), ...starters().map(t => ({ k: 's:' + t.id, n: t.p.name, s: 'From your Google Sheets' })), ...active().filter(c => c.user.id !== id && doc(c, 'program')).map(c => ({ k: 'c:' + c.user.id, n: doc(c, 'program').name, s: 'From ' + c.user.name }))];
   return src.length ? html`<ul class="list">${src.map(s => html`<li><button class="linkrow" data-do="useSource" data-k="${s.k}"><span><b>${s.n}</b><span>${s.s}</span></span>${icon('right', 'go')}</button></li>`)}</ul>` : html`<p class="muted">Nothing saved yet.</p>`; };
 const pasteForm = action => html`<form data-submit="${action}" class="stack"><textarea name="text" rows="7" required aria-label="Paste your rows here" placeholder="Paste your rows here" class="mono" data-paste></textarea><button class="btn">Read it</button></form>`;
 
@@ -188,6 +206,7 @@ on({
   async sendReply(f) { const c = find(f.dataset.id); await coachSave(c, 'reply', f.dataset.key, { text: f.text.value.trim(), date: today() }); setEditing(''); closeSheet(); render(); toast(`Sent to ${firstName(c.user.name)}`); },
   editReply(el) { setEditing(el.dataset.k); render(); },
   findClient(el) { search = el.value.trim().toLowerCase(); document.querySelectorAll('.rrow[data-name]').forEach(r => { r.hidden = !r.dataset.name.includes(search); }); },
+  findProgram(el) { progSearch = el.value.trim().toLowerCase(); document.querySelectorAll('.progs-list li').forEach(r => { r.hidden = !r.dataset.name.includes(progSearch); }); },
   findVideo(el) { vidSearch = el.value.trim().toLowerCase(); document.querySelectorAll('.vids li').forEach(r => { r.hidden = !r.dataset.name.includes(vidSearch); }); },
   editVideo(el) {
     const { k, name } = el.dataset, had = S.shared.videos?.[k]?.url || '', id = youtubeId(had);
@@ -207,7 +226,7 @@ on({
   async deleteClient(el) { await call('DELETE', '/client/' + el.dataset.id); S.clients = S.clients.filter(c => c.user.id !== el.dataset.id); closeSheet(); go('#/clients'); toast('Deleted'); },
 
   newTemplate() { draft = null; fresh = false; go('#/template/' + uid()); },
-  async addStarter(el) { const P = { ...STARTER_PROGRAMS.find(x => x.id === el.dataset.id).make(), start: '' }, id = uid(); await call('PUT', '/doc', { kind: 'template', id, data: P }); setLocal(S.templates, 'template', id, P); draft = null; go('#/template/' + id); toast('Saved to your programs'); },
+  async addStarter(el) { const P = { ...STARTER_PROGRAMS.find(x => x.id === el.dataset.id).make(), start: '' }, id = uid(); await saveTemplate(id, P); draft = null; go('#/template/' + id); toast('Saved to your programs'); },
   editProgram(el) { draft = null; fresh = false; go('#/program/' + el.dataset.id); },
   nextProgram(el) { draft = null; fresh = true; go('#/program/' + el.dataset.id); },
   reuseProgram(el) {
@@ -216,15 +235,15 @@ on({
   },
   pasteProgram(f) { const r = parseProgram(f.text.value); if (!r) throw new Error('No exercises found in that. Copy the rows with the day headings and exercises, then try again.'); draft.program = { ...r.program, pid: uid(), start: startFor() }; draft.phase = 0; redo(); scrollTo(0, 0); toast(`Found ${r.count} exercises over ${r.days} ${r.days === 1 ? 'day' : 'days'}. Check them, then save.`); },
   blankProgram() { draft.program = { pid: uid(), name: 'New program', start: startFor(), phases: [{ name: 'Block 1', from: 1, to: 4, days: [blankDay(1)] }] }; redo(); },
-  useSource(el) { const [k, id] = el.dataset.k.split(':'); draft.program = { ...clone(k === 't' ? S.templates.find(t => t.id === id).data : k === 's' ? STARTER_PROGRAMS.find(t => t.id === id).make() : doc(find(id), 'program')), pid: uid(), start: startFor() }; draft.phase = 0; redo(); scrollTo(0, 0); },
+  async useSource(el) { const [k, id] = el.dataset.k.split(':'), mine = draft; el.disabled = true; let src; try { src = k === 't' && await wholeProgram(id); } finally { el.disabled = false; } if (draft !== mine) return; draft.program = { ...clone(k === 't' ? src : k === 's' ? STARTER_PROGRAMS.find(t => t.id === id).make() : doc(find(id), 'program')), pid: uid(), start: startFor() }; draft.phase = 0; redo(); scrollTo(0, 0); },
   replaceProgram() { draft.program = null; redo(); scrollTo(0, 0); },
   edProg(el) { draft.program[el.dataset.f] = el.value; draft.dirty = true; },
   edNotes(el) { draft.program.notes = el.value.split('\n').map(x => x.trim()).filter(Boolean); draft.dirty = true; },
-  edPhase(el) { const { ph } = cur(), k = el.dataset.f; if (k === 'name') { ph.name = el.value; return; } ph[k] = Math.max(1, Math.min(52, parseInt(el.value, 10) || ph[k])); redo(); },
-  edDay(el) { cur().day(el)[el.dataset.f] = el.value; },
-  edEx(el) { const e = cur().day(el).exercises[+el.dataset.i], k = el.dataset.f; e[k] = k === 'rest' ? Math.max(0, num(el.value) || 0) : el.value; },
+  edPhase(el) { const { ph } = cur(), k = el.dataset.f; if (k === 'name') { ph.name = el.value; draft.dirty = true; return; } ph[k] = Math.max(1, Math.min(52, parseInt(el.value, 10) || ph[k])); redo(); },
+  edDay(el) { cur().day(el)[el.dataset.f] = el.value; draft.dirty = true; },
+  edEx(el) { const e = cur().day(el).exercises[+el.dataset.i], k = el.dataset.f; e[k] = k === 'rest' ? Math.max(0, num(el.value) || 0) : el.value; draft.dirty = true; },
   pickPhase(el) { draft.phase = +el.dataset.k; render(); },
-  addPhase() { const P = draft.program, l = P.phases.at(-1), days = clone(l.days).map(d => ({ ...d, id: uid(), exercises: d.exercises.map(e => ({ ...e, id: uid() })) })); P.phases.push({ name: `Block ${P.phases.length + 1}`, from: l.to + 1, to: l.to + 4, days }); draft.phase = P.phases.length - 1; redo(); toast('Copied the last block so you can change what you need'); },
+  addPhase() { const P = draft.program, l = P.phases.at(-1), days = clone(l.days).map(d => ({ ...d, id: uid(), exercises: d.exercises.map(e => ({ ...e, id: uid() })) })); const one = weekly(P); P.phases.push({ name: one ? `Week ${l.to + 1}` : `Block ${P.phases.length + 1}`, from: l.to + 1, to: l.to + (one ? 1 : 4), days }); draft.phase = P.phases.length - 1; redo(); toast(`Copied the last ${one ? 'week' : 'block'} so you can change what you need`); },
   dropPhase() { draft.program.phases.splice(draft.phase, 1); draft.phase = 0; redo(); },
   addDay() { const { ph } = cur(); ph.days.push(blankDay(ph.days.length + 1)); redo(); },
   dropDay(el) { const { ph, day } = cur(); ph.days.splice(ph.days.indexOf(day(el)), 1); redo(); },
@@ -235,11 +254,11 @@ on({
   saveMore(f) { const url = f.demo.value.trim(); if (url && !/^https:\/\//.test(url)) throw new Error('The link needs to start with https://'); draft.more.note = f.note.value.trim(); draft.more.demo = url; closeSheet(); redo(); },
   async saveProgram(el) { await busy(el, async () => {
     const P = tidy(draft.program);
-    if (draft.kind === 'template') { await call('PUT', '/doc', { kind: 'template', id: draft.id, data: P }); setLocal(S.templates, 'template', draft.id, P); draft = null; go('#/programs'); toast('Saved'); return; }
+    if (draft.kind === 'template') { await saveTemplate(draft.id, P); draft = null; go('#/programs'); toast('Saved'); return; }
     if (!P.start) throw new Error('Pick the date week 1 starts.');
     const c = find(draft.id); await swapProgram(c, P); draft = null; fresh = false; go(`#/client/${c.user.id}/program${P.start > today() && docs(c, 'pastprogram').length ? '/next' : ''}`); toast(P.start > today() ? `Ready to go on ${nice(P.start)}` : `${firstName(c.user.name)} can see it now`);
   }); },
-  async saveAsTemplate(el) { await busy(el, async () => { const P = { ...tidy(draft.program), start: '' }, id = uid(); await call('PUT', '/doc', { kind: 'template', id, data: P }); setLocal(S.templates, 'template', id, P); toast('Copy saved to Programs'); }); },
+  async saveAsTemplate(el) { await busy(el, async () => { const P = { ...tidy(draft.program), start: '' }; await saveTemplate(uid(), P); toast('Copy saved to Programs'); }); },
   askDropTemplate() { confirmSheet('Delete this program?', 'Clients who already have it keep their copy.', 'Delete', 'dropTemplate', { id: draft.id }); },
   async dropTemplate(el) { await call('DELETE', '/template/' + el.dataset.id); S.templates = S.templates.filter(t => t.id !== el.dataset.id); draft = null; closeSheet(); go('#/programs'); toast('Deleted'); },
 
@@ -274,7 +293,7 @@ async function swapProgram(c, P) {
 }
 function tidy(p) {
   const P = clone(p); P.name = P.name.trim() || 'Program';
-  for (const ph of P.phases) { if (ph.to < ph.from) throw new Error(`“${ph.name}” ends before it starts. Check its weeks.`); for (const d of ph.days) d.exercises = d.exercises.filter(e => e.name.trim()).map(e => ({ ...e, name: e.name.trim() })); ph.days = ph.days.filter(d => d.exercises.length); }
+  for (const ph of P.phases) { if (ph.to < ph.from) throw new Error(`“${ph.name}” ends before it starts. Check its weeks.`); for (const d of ph.days) { for (const k of ['warmup', 'cooldown']) d[k] = (d[k] || '').split('\n').map(x => x.trim()).filter(Boolean).join('\n'); d.exercises = d.exercises.filter(e => e.name.trim()).map(e => ({ ...e, name: e.name.trim() })); } ph.days = ph.days.filter(d => d.exercises.length); }
   P.phases = P.phases.filter(ph => ph.days.length).sort((a, b) => a.from - b.from);
   if (!P.phases.length) throw new Error('Add at least one exercise first.');
   return P;

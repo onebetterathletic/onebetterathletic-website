@@ -56,9 +56,10 @@ export function parseProgram(text) {
       newPhase(title(bits[2] || bits[0]), w ? +w[1] : last + 1, w ? +w[2] : last + 4);
     } else if ((m = a.match(/^day\s*(\d+)\s*[·:–—-]?\s*(.*)$/i)) && !r.slice(1).some(Boolean)) {
       if (!phase) newPhase('Block 1', 1, 4);
-      day = { id: uid(), name: title(m[2] || `Day ${m[1]}`), warmup: '', exercises: [] };
+      day = { id: uid(), name: title(m[2] || `Day ${m[1]}`), warmup: '', cooldown: '', exercises: [] };
       phase.days.push(day); cols = null;
     } else if (/^warm-?\s?up/i.test(a) && day) day.warmup = a.replace(/^warm-?\s?up\s*:?\s*/i, '');
+    else if (/^cool-?\s?down/i.test(a) && day) day.cooldown = a.replace(/^cool-?\s?down\s*:?\s*/i, '');
     else if (/^exercise$/i.test(a)) cols = r.map(c => c.toLowerCase());
     else if (day && r.slice(1).some(Boolean)) {
       const at = re => cols ? cols.findIndex(c => re.test(c)) : -1;

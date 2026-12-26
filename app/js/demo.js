@@ -1,6 +1,7 @@
 // The demo: made-up clients and numbers, saved only in this browser.
 import { handle, PHOTOS } from './core.js';
 import { addDays, clone, monday, today, toDate, weekOf } from './util.js';
+import { summary } from './pack.js';
 import { cuttingDiet, cuttingProgram } from './sample.js';
 import { parseSets, phaseFor } from './training.js';
 
@@ -28,6 +29,7 @@ const store = {
   async removeUser(id) { const d = data(); d.users = d.users.filter(u => u.id !== id); delete d.docs[id]; persist(); },
   docs: async (o, from = '') => clone((data().docs[o] || []).filter(d => d.kind !== 'photo' && (!['log', 'day'].includes(d.kind) || d.id >= from))),
   doc: async (o, k, i) => clone((data().docs[o] || []).find(d => d.kind === k && d.id === i) || null),
+  templates: async o => (data().docs[o] || []).filter(d => d.kind === 'template').map(d => ({ kind: d.kind, id: d.id, data: clone(summary(d.data)) })),
   async put(o, kind, id, value) {
     const list = data().docs[o] ||= [];
     const d = list.find(x => x.kind === kind && x.id === id);
