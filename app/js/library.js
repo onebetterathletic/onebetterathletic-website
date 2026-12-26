@@ -56,11 +56,11 @@ export function programShelves(pick = null) {
 function level(type, { level: l, list }, pick) {
   if (!l) return list.map((t, i) => blockRow(t, list.length > 1 ? `Block ${i + 1}` : span(list, i), `${list.length > 1 ? span(list, i) + ', ' : ''}${daysText([t])}`, pick, before(list, i)));
   const key = `${type}|${l}`, on = open.has(key);
-  return html`<div class="lvlrow"><button class="fold" data-do="fold" data-k="${key}" aria-expanded="${String(on)}"><b>${l}</b><span>${list.length} ${list.length === 1 ? 'block' : 'blocks'}, ${daysText(list)}</span>${icon('right')}</button>${on ? html`<div class="blocks">${list.map((t, i) => blockRow(t, `Block ${t.data.part || i + 1}`, span(list, i), pick, before(list, i)))}</div>` : ''}</div>`;
+  return html`<div class="lvlrow"><button class="foldbtn" data-do="fold" data-k="${key}" aria-expanded="${String(on)}"><b>${l}</b><span>${list.length} ${list.length === 1 ? 'block' : 'blocks'}, ${daysText(list)}</span>${icon('right')}</button>${on ? html`<div class="blocks">${list.map((t, i) => blockRow(t, `Block ${t.data.part || i + 1}`, span(list, i), pick, before(list, i)))}</div>` : ''}</div>`;
 }
 function blockRow(t, name, sub, pick, before = 0) {
   const key = 't:' + t.id, on = open.has(key);
-  return html`<div class="blockrow"><div class="foldline"><button class="fold" data-do="fold" data-k="${key}" data-id="${t.id}" aria-expanded="${String(on)}"><b>${name}</b><span>${sub}</span>${icon('right')}</button>${pick ? html`<button class="btn btn--small" data-do="${pick.act}" data-id="${t.id}">${pick.label}</button>` : ''}</div>${on ? blockView(t, pick, before) : ''}</div>`;
+  return html`<div class="blockrow"><div class="foldline"><button class="foldbtn" data-do="fold" data-k="${key}" data-id="${t.id}" aria-expanded="${String(on)}"><b>${name}</b><span>${sub}</span>${icon('right')}</button>${pick ? html`<button class="btn btn--small" data-do="${pick.act}" data-id="${t.id}">${pick.label}</button>` : ''}</div>${on ? blockView(t, pick, before) : ''}</div>`;
 }
 function blockView(t, pick, before) {
   if (!hasWhole('template', t.id)) return html`<p class="muted pad">Opening it…</p>`;
@@ -82,7 +82,7 @@ export const dietPicks = act => html`<ul class="list">${savedDiets().map(t => ht
 export function dietShelves() {
   const list = savedDiets();
   if (!list.length) return empty('No diet plans yet', 'Press New to paste one from Google Sheets or build one here.');
-  return html`<p class="muted">${list.length} diet ${list.length === 1 ? 'plan' : 'plans'}. Load the closest one for a client, then change it for them. The one here stays as it is.</p>${list.map(t => { const key = 'd:' + t.id, on = open.has(key); return html`<article class="card ptype"><div class="blockrow"><button class="fold" data-do="fold" data-k="${key}" data-diet="${t.id}" aria-expanded="${String(on)}"><b>${t.data.name}</b><span>${dietLine(t.data)}${t.data.about ? html`. ${t.data.about}` : ''}</span>${icon('right')}</button>${on ? dietView(t) : ''}</div></article>`; })}`;
+  return html`<p class="muted">${list.length} diet ${list.length === 1 ? 'plan' : 'plans'}. Load the closest one for a client, then change it for them. The one here stays as it is.</p>${list.map(t => { const key = 'd:' + t.id, on = open.has(key); return html`<article class="card ptype"><div class="blockrow"><button class="foldbtn" data-do="fold" data-k="${key}" data-diet="${t.id}" aria-expanded="${String(on)}"><b>${t.data.name}</b><span>${dietLine(t.data)}${t.data.about ? html`. ${t.data.about}` : ''}</span>${icon('right')}</button>${on ? dietView(t) : ''}</div></article>`; })}`;
 }
 function dietView(t) {
   if (!hasWhole('dietplan', t.id)) return html`<p class="muted pad">Opening it…</p>`;

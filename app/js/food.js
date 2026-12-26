@@ -20,13 +20,14 @@ export function adherence(diet, date, day) {
   const p = planFor(diet, date, day);
   return p.length ? p.filter(x => x.done).length / p.length : 0;
 }
+const NOT_BOUGHT = /^((cold|hot|warm|boiling) )?water\b|^ice\b/i; // comes out of the tap
 const FRACTION = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
-const PLURAL = { cup: 'cups', slice: 'slices', scoop: 'scoops', bunch: 'bunches', tin: 'tins', tub: 'tubs', clove: 'cloves', handful: 'handfuls', punnet: 'punnets', pouch: 'pouches' };
+const PLURAL = { cup: 'cups', slice: 'slices', scoop: 'scoops', bunch: 'bunches', tin: 'tins', tub: 'tubs', clove: 'cloves', handful: 'handfuls', punnet: 'punnets', pouch: 'pouches', can: 'cans', sachet: 'sachets' };
 const tidyNumber = n => String(Math.round(n * 100) / 100);
 /** "200 g cooked rice" x 4 -> 800 g. Same ingredient in two meals becomes one line. */
 export function readIngredient(line) {
   const s = line.replace(/^per serve:\s*/i, '');
-  const m = s.match(/^(\d+(?:\.\d+)?)?\s*([½¼¾⅓⅔])?\s*(kg|g|ml|l|tbsp|tsp|cups?|slices?|scoops?|bunch(?:es)?|tins?|tubs?|cloves?|handfuls?|punnets?|pouch(?:es)?)?\b\.?\s*(?:of\s+)?(.*)$/i);
+  const m = s.match(/^(\d+(?:\.\d+)?)?\s*([½¼¾⅓⅔])?\s*(kg|g|ml|l|tbsp|tsp|cups?|slices?|scoops?|bunch(?:es)?|tins?|tubs?|cloves?|handfuls?|punnets?|pouch(?:es)?|cans?|sachets?)?\b\.?\s*(?:of\s+)?(.*)$/i);
   let n = (m[1] ? +m[1] : 0) + (m[2] ? FRACTION[m[2]] : 0), unit = (m[3] || '').toLowerCase(), rest = m[4].trim();
   if (!n) { if (unit !== 'handful') return { n: 0, unit: '', rest: s }; n = 1; }
   if (/^x\s*\d/i.test(rest)) return { n, unit: 'x', rest: rest.replace(/^x\s*/i, '') };
@@ -44,26 +45,30 @@ export function shopping(diet) {
     const meal = mealById(diet, id);
     if (!meal) continue;
     for (const line of lines(meal.ingredients)) {
-      const x = readIngredient(line), key = `${x.unit}|${x.rest.toLowerCase()}`, had = items.get(key) || { key, ...x, n: 0, meals: [] };
+      const x = readIngredient(line);
+      x.rest = x.rest.replace(/\s*\([^)]*\)/g, '').replace(/^pinch of /i, '').replace(/, (uncooked|cooked|chopped|diced|sliced|grated|drained|cooled)\b.*$/i, '').trim(); // the shop doesn't need to know how it's cut
+      if (NOT_BOUGHT.test(x.rest)) continue;
+      const key = `${x.unit}|${singular(x.rest.toLowerCase())}`, had = items.get(key) || { key, ...x, n: 0, meals: [] };
       had.n += x.n * times;
       if (!had.meals.includes(meal.name)) had.meals.push(meal.name);
       items.set(key, had);
     }
   }
-  return [...items.values()].map(x => ({ key: x.key, meals: x.meals, text: !x.n ? x.rest : x.unit === 'g' && x.n >= 1000 ? `${tidyNumber(x.n / 1000)} kg ${x.rest}` : x.unit === 'ml' && x.n >= 1000 ? `${tidyNumber(x.n / 1000)} L ${x.rest}`
-    : x.unit === '' || x.unit === 'x' ? `${tidyNumber(x.n)} x ${x.rest}` : `${tidyNumber(x.n)} ${x.n > 1 ? PLURAL[x.unit] || x.unit : x.unit} ${x.rest}` }));
+  return [...items.values()].map(x => { const amount = !x.n ? '' : x.unit === 'g' && x.n >= 1000 ? `${tidyNumber(x.n / 1000)} kg` : x.unit === 'ml' && x.n >= 1000 ? `${tidyNumber(x.n / 1000)} L` : x.unit === '' || x.unit === 'x' ? tidyNumber(x.n) : `${tidyNumber(x.n)} ${x.n > 1 ? PLURAL[x.unit] || x.unit : x.unit}`;
+    const name = x.unit === '' && x.n > 1 ? many(x.rest) : x.rest; return { key: x.key, meals: x.meals, amount, name: name[0].toUpperCase() + name.slice(1) }; });
 }
 const AISLES = [
-  ['Meat & fish', /chicken|beef|steak|mince|pork|lamb|turkey|ham\b|bacon|salmon|tuna|fish|barramundi|prawn|egg/i], ['Frozen', /frozen/i],
-  ['Pantry', /peanut butter|oil|sauce|honey|salt|pepper|spice|seasoning|whey|protein powder|cocoa|chocolate|stock|vinegar|mayo|salsa|jam|syrup|nuts|almond|oats|tin/i],
-  ['Dairy', /milk|yoghurt|yogurt|cheese|butter|cream|feta/i], ['Bread, rice & pasta', /bread|sourdough|wrap|tortilla|rice|pasta|noodle|oat|bagel|roll|crispbread|couscous/i], ['Fruit & veg', /./]];
+  ['Frozen', /frozen/i], ['Pantry', /(peanut|almond|cashew) butter|butter beans|coconut (milk|cream)|chicken stock|fish sauce|chocolate/i], ['Meat & fish', /chicken|beef|steak|mince|pork|lamb|turkey|ham\b|bacon|salmon|tuna|fish|barramundi|prawn|\beggs?\b/i],
+  ['Dairy', /\bmilk\b|yoghurt|yogurt|cheese|butter|\bcream|feta/i],
+  ['Pantry', /peanut butter|oil|sauce|honey|salt|pepper\b|spice|seasoning|whey|protein|cocoa|stock|vinegar|mayo|salsa|jam\b|syrup|nuts|almond|oats|\btin|cinnamon|paprika|cumin|coffee|splenda|stevia|sugar|xanthan|passata|kernels|drink|rice cakes|bubbles|flour|\bbeans\b(?!.*fresh)|lentils|chickpeas/i],
+  ['Bread, rice & pasta', /bread|sourdough|wrap|tortilla|rice|pasta|noodle|bagel|roll|crispbread|couscous/i], ['Fruit & veg', /./]];
 /** The week's shopping by aisle. Uses the list Calum wrote when there is one, and otherwise adds it up from the meals. */
 export function shoppingList(diet) {
   if (diet.shopping?.groups?.length) {
     const read = g => g.items.map(i => ({ key: i.name.toLowerCase(), ...i }));
     return { note: diet.shopping.note || '', groups: diet.shopping.groups.map(g => ({ name: g.name, items: read(g) })), pantry: read({ items: diet.shopping.pantry || [] }), written: true };
   }
-  const all = shopping(diet).map(x => ({ key: x.key, name: x.text, buy: '', used: x.meals.join(', '), aisle: AISLES.find(a => a[1].test(x.key))[0] }));
+  const all = shopping(diet).map(x => ({ key: x.key, name: x.name, buy: x.amount, used: x.meals.join(', '), aisle: AISLES.find(a => a[1].test(x.name))[0] }));
   return { note: '', groups: ['Meat & fish', 'Dairy', 'Fruit & veg', 'Frozen', 'Bread, rice & pasta', 'Pantry'].map(name => ({ name, items: all.filter(x => x.aisle === name) })).filter(g => g.items.length), pantry: [], written: false };
 }
 export const cost = items => sum(items.map(i => +i.price || 0));
