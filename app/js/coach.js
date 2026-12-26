@@ -89,6 +89,7 @@ function settings() {
 
 /* ---------- Program editor ---------- */
 let draft = null; // { key, program, kind }
+export const unsavedProgram = () => !!draft?.dirty;
 let fresh = false; // true when he's loading the next program rather than editing this one
 const blankDay = n => ({ id: uid(), name: `Day ${n}`, warmup: '', exercises: [blankEx()] });
 const blankEx = () => ({ id: uid(), tag: '', name: '', sets: '3 x 10', load: '', rest: 90, note: '', demo: '' });

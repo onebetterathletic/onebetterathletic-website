@@ -3,7 +3,7 @@ import { S, call, flush, load, logout, passwordKey, demoUser } from './api.js';
 import { on, render, route, setRenderer, sheet, tick, toast, go, closeSheet } from './ui.js';
 import { $, html, icon, firstName } from './util.js';
 import { clientScreen, clientTabs } from './client.js';
-import { coachScreen, coachSide, coachTabs } from './coach.js';
+import { coachScreen, coachSide, coachTabs, unsavedProgram } from './coach.js';
 import { workoutScreen, startTicking } from './workout.js';
 
 const app = $('#app');
@@ -104,6 +104,24 @@ document.addEventListener('visibilitychange', async () => {
   if (document.hidden) { hidden = Date.now(); return; }
   if (Date.now() - hidden > 60000 && status === 'ok' && route()[0] !== 'workout' && !$('#sheet').open && !document.activeElement?.matches('input,textarea')) { status = await load(); render(); }
 });
+// People leave the app open for days. When there's a newer release, move to it, but never while they're in the middle of something.
+const RELEASE = import.meta.url.match(/\/app\/v\/(\d+)\//)?.[1];
+let looked = Date.now();
+const changed = el => el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked : el.options ? [...el.options].some(o => o.defaultSelected && !o.selected) : el.type !== 'hidden' && el.value !== el.defaultValue;
+const busy = () => route()[0] === 'workout' || $('#sheet').open || unsavedProgram() || document.activeElement?.matches('input,textarea,select') || [...document.querySelectorAll('#app input,#app textarea,#app select')].some(changed);
+async function newRelease() {
+  if (!RELEASE || document.hidden || Date.now() - looked < 30000) return;
+  looked = Date.now();
+  const page = await fetch('/app/', { cache: 'no-store' }).then(r => r.text()).catch(() => '');
+  const live = page.match(/\/app\/v\/(\d+)\/js\/app\.js/)?.[1];
+  if (!live || live === RELEASE || sessionStorage.getItem('oba:release') === live || busy()) return;
+  sessionStorage.setItem('oba:release', live);
+  await flush();
+  location.reload();
+}
+addEventListener('focus', newRelease);
+addEventListener('hashchange', newRelease);
+document.addEventListener('visibilitychange', newRelease);
 start();
 startTicking();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {});

@@ -186,17 +186,24 @@ section[id] { scroll-margin-top: 90px; }
 .gets-list p { color: var(--ink-soft); }
 
 /* Compare */
-.compare { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 16px; line-height: 1.35; }
-.compare th, .compare td { padding: 16px 8px; text-align: center; vertical-align: middle; border-bottom: 1px solid var(--line); overflow-wrap: break-word; }
-.compare tbody th { text-align: left; font-weight: 600; padding-left: 0; }
-.compare thead th { font-family: var(--display); font-weight: 800; font-stretch: 80%; font-size: 16px; line-height: 1.15; vertical-align: bottom; }
-.compare thead td { padding: 0; width: 34%; }
-.compare .one { background: var(--navy); color: var(--cream); border-bottom-color: var(--line-dark); }
-.compare thead .one { border-radius: 16px 16px 0 0; color: var(--gold); padding-top: 22px; }
-.compare tbody tr:last-child .one { border-radius: 0 0 16px 16px; border-bottom: 0; }
-.compare svg { width: 22px; height: 22px; margin: 0 auto; display: block; color: var(--gold-ink); }
-.compare .one svg { color: var(--gold); }
-.compare .no { color: var(--ink-soft); }
+.cmp { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 15px; line-height: 1.25; }
+.cmp th, .cmp td { padding: 13px 3px; text-align: center; vertical-align: middle; border-bottom: 1px solid var(--line); }
+.cmp thead td { width: 34%; }
+.cmp--4 thead td { width: 29%; }
+.cmp thead th { font-family: var(--display); font-weight: 800; font-stretch: 78%; font-size: 15px; line-height: 1.1; vertical-align: bottom; }
+.cmp tbody th { text-align: left; font-weight: 600; padding-inline: 0 8px; }
+.cmp tbody td { font-size: 13px; }
+.cmp .long { display: none; }
+.nb { white-space: nowrap; }
+@media (max-width: 379px) { .cmp thead th { font-size: 14px; } }
+@media (max-width: 349px) { .cmp { font-size: 14px; } .cmp thead th { font-size: 12.5px; } .cmp th, .cmp td { padding-inline: 1px; } .cmp tbody td { font-size: 12px; } }
+.cmp .lead { background: var(--navy); color: var(--cream); border-bottom-color: var(--line-dark); }
+.cmp thead .lead { color: var(--gold); border-radius: 14px 14px 0 0; padding-top: 20px; }
+.cmp tbody tr:last-child > * { border-bottom: 0; }
+.cmp tbody tr:last-child .lead { border-radius: 0 0 14px 14px; }
+.cmp .box { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 auto; border: 2px solid #c9c4b6; border-radius: 8px; }
+.cmp .box.on { background: var(--gold); border-color: var(--gold); color: var(--navy); }
+.cmp .box svg { width: 18px; height: 18px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Good to know */
@@ -225,10 +232,13 @@ section[id] { scroll-margin-top: 90px; }
   .hero-bg::after { background: linear-gradient(90deg, var(--navy) 0%, rgba(17, 24, 39, 0.5) 26%, rgba(17, 24, 39, 0) 52%), linear-gradient(0deg, rgba(17, 24, 39, 0.6) 0%, rgba(17, 24, 39, 0) 30%); }
   .steps { grid-template-columns: repeat(3, 1fr); gap: 32px; border-top: 0; }
   .steps li { grid-template-columns: 1fr; border-bottom: 0; border-top: 2px solid var(--navy); padding-top: 20px; }
-  .compare { font-size: 17px; }
-  .compare thead td { width: 40%; }
-  .compare th, .compare td { padding: 18px 24px; }
-  .compare thead th { font-size: 22px; }
+  .cmp { font-size: 17px; }
+  .cmp th, .cmp td { padding: 16px 12px; }
+  .cmp thead td, .cmp--4 thead td { width: 32%; }
+  .cmp thead th { font-size: 20px; }
+  .cmp tbody td { font-size: 16px; }
+  .cmp .long { display: inline; }
+  .cmp .box { width: 32px; height: 32px; }
   .facts div { grid-template-columns: 200px 1fr; gap: 24px; }
   .talk { padding-block: 200px; }
   .talk-bg { height: auto; inset: 0; }
@@ -291,17 +301,22 @@ section[id] { scroll-margin-top: 90px; }
 
   <section class="band band--paper" id="compare">
     <div class="wrap">
-      <div class="section-head"><h2>1-on-1 next to Athlete Performance</h2><p>Both give you a full training and food plan. With 1-on-1, I work on it with you every week.</p></div>
-      <table class="compare">
-        <thead><tr><td></td><th scope="col">Athlete Performance</th><th scope="col" class="one">1-on-1 Elite</th></tr></thead>
+      <div class="section-head"><h2>How <span class="nb">1-on-1</span> compares</h2><p>Every plan comes with your own app and a weekly check-in. With 1-on-1, I work with you much more closely.</p></div>
+      <table class="cmp cmp--4">
+        <thead><tr><td></td><th scope="col">Training<span class="long"> Only</span></th><th scope="col">Nutrition<span class="long"> Only</span></th><th scope="col">Athlete<span class="long"> Performance</span></th><th scope="col" class="lead">1-on-1<span class="long"> Elite</span></th></tr></thead>
         <tbody>
-          <tr><th scope="row">Training program</th><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td><td class="one"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td></tr>
-          <tr><th scope="row">Targets, meal plan, recipes and shopping list</th><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td><td class="one"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td></tr>
-          <tr><th scope="row">Weekly <span style="white-space: nowrap">check-in</span></th><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td><td class="one"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td></tr>
-          <tr><th scope="row">Your questions answered</th><td>In the app, within 24 hours on weekdays</td><td class="one">On WhatsApp, the same day</td></tr>
-          <tr><th scope="row">Program updates</th><td>Month to month</td><td class="one">Whenever you need them</td></tr>
-          <tr><th scope="row">Form reviews on video</th><td class="no">No</td><td class="one"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td></tr>
-          <tr><th scope="row">Weekly video call</th><td class="no">No</td><td class="one"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4.2L16.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Training program</th><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td><span class="box"></span><span class="sr-only">Not included</span></td><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td class="lead"><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Video for every exercise</th><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td><span class="box"></span><span class="sr-only">Not included</span></td><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td class="lead"><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Calorie and macro targets</th><td><span class="box"></span><span class="sr-only">Not included</span></td><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td class="lead"><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Meal plan, recipes and shopping list</th><td><span class="box"></span><span class="sr-only">Not included</span></td><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td class="lead"><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Your own app</th><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td class="lead"><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Weekly <span class="nb">check-in</span> with me</th><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td class="lead"><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Ask me questions in the app</th><td><span class="box"></span><span class="sr-only">Not included</span></td><td><span class="box"></span><span class="sr-only">Not included</span></td><td><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td><td class="lead"><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">WhatsApp with me</th><td><span class="box"></span><span class="sr-only">Not included</span></td><td><span class="box"></span><span class="sr-only">Not included</span></td><td><span class="box"></span><span class="sr-only">Not included</span></td><td class="lead"><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Form reviews on video</th><td><span class="box"></span><span class="sr-only">Not included</span></td><td><span class="box"></span><span class="sr-only">Not included</span></td><td><span class="box"></span><span class="sr-only">Not included</span></td><td class="lead"><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Weekly <span class="nb">30-minute</span> video call</th><td><span class="box"></span><span class="sr-only">Not included</span></td><td><span class="box"></span><span class="sr-only">Not included</span></td><td><span class="box"></span><span class="sr-only">Not included</span></td><td class="lead"><span class="box on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6L15.5 6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Included</span></td></tr>
+          <tr><th scope="row">Updates to your plan</th><td>Month to month</td><td>Month to month</td><td>Month to month</td><td class="lead">Any time</td></tr>
+          <tr><th scope="row">How fast I reply</th><td>Once a week</td><td>Once a week</td><td>24h, Mon to Fri</td><td class="lead">Same day</td></tr>
         </tbody>
       </table>
     </div>
