@@ -412,7 +412,7 @@ section[id] { scroll-margin-top: 90px; }
 /* FAQ accordion: used on faq.html */
 .faq-wrap { display: grid; gap: 32px; align-items: start; }
 .faq-intro { display: grid; gap: 14px; }
-.faq-title { font-size: clamp(44px, 9vw, 76px); font-weight: 900; font-stretch: 72%; font-style: italic; line-height: 0.95; }
+.faq-title { font-size: clamp(36px, 11vw, 76px); font-weight: 900; font-stretch: 72%; font-style: italic; line-height: 0.95; }
 .faq-title em { font-style: italic; color: var(--gold-ink); }
 .faq-intro > p:last-child { color: var(--ink-soft); font-size: 18px; max-width: 22em; }
 .faq-intro a, .faq-a a, .steps a { color: var(--ink); font-weight: 600; text-decoration-color: var(--gold); text-underline-offset: 3px; }
@@ -441,7 +441,7 @@ section[id] { scroll-margin-top: 90px; }
 
 /* Footer */
 .site-footer { background: var(--navy); color: var(--muted-dark); font-size: 15px; border-top: 1px solid var(--line-dark); }
-.foot-top { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 24px; padding-block: 56px 40px; }
+.foot-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px 24px; padding-block: 56px 40px; }
 .foot-brand { grid-column: 1 / -1; display: grid; gap: 16px; align-content: start; justify-items: start; }
 .foot-brand img { height: 44px; width: auto; }
 .foot-brand p { max-width: 24em; }
@@ -503,6 +503,7 @@ section[id] { scroll-margin-top: 90px; }
 }
 </style>
 <style>.foot-icons{list-style:none;margin:16px 0 0;padding:0;display:flex;gap:10px}.foot-icons a{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.22);color:#F5F3EE;display:grid;place-items:center;transition:background-color .15s ease,color .15s ease}.foot-icons a:hover{background:#C9A227;border-color:#C9A227;color:#111827}.foot-icons svg{width:16px;height:16px}</style>
+<style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}h1,h2,h3,p,li,a,span,label{overflow-wrap:break-word}.foot-col ul{grid-template-columns:minmax(0,1fr)}.foot-col li{min-width:0;overflow-wrap:anywhere}</style>
 </head>
 <body>
 

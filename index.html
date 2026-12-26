@@ -235,9 +235,12 @@ section[id] { scroll-margin-top: 90px; }
 .opt h3 { font-size: 24px; font-weight: 750; font-stretch: 90%; }
 .badge { position: absolute; top: -13px; left: 22px; background: var(--navy); color: var(--cream); font-family: var(--display); font-size: 11px; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
 .opt-desc { color: var(--ink-soft); font-size: 16px; }
-.opt-price { display: flex; align-items: baseline; gap: 4px; }
-.opt-price .big { font-family: var(--display); font-weight: 800; font-size: 52px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.opt-price .unit { color: var(--ink-soft); font-size: 18px; }
+.opt { grid-template-columns: minmax(0, 1fr); }
+.opt-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.opt-price .big { font-family: var(--body); font-weight: 600; font-size: clamp(30px, 9vw, 36px); line-height: 1.1; letter-spacing: -0.01em; color: var(--ink); }
+.opt-price .big .cur { font-size: 0.55em; font-weight: 500; margin-right: 2px; vertical-align: 0.42em; color: var(--ink-soft); }
+.opt-week { color: var(--ink-soft); font-size: 15px; margin-top: -8px; }
+.opt-price .unit { color: var(--ink-soft); font-size: 16px; }
 .btn-pill { display: flex; justify-content: center; align-items: center; gap: 10px; background: var(--navy); color: var(--cream); text-decoration: none; font-family: var(--display); font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; font-size: 15px; padding: 18px 20px; border-radius: 999px; transition: background-color .15s ease; }
 .btn-pill:hover { background: var(--blue); }
 .btn-pill--lead { background: var(--gold); color: var(--navy); }
@@ -250,7 +253,7 @@ section[id] { scroll-margin-top: 90px; }
 @media (min-width: 720px) { .opts-band { padding-block: 96px; } }
 @media (min-width: 760px) {
   .opts { grid-template-columns: repeat(3, 1fr); column-gap: 16px; row-gap: 14px; }
-  .opt { padding: 26px 20px; grid-row: span 6; grid-template-rows: subgrid; align-items: start; }
+  .opt { padding: 26px 20px; grid-row: span 7; grid-template-rows: subgrid; align-items: start; }
   .opt-price { align-self: end; }
   .opts-note { margin-top: 52px; }
   .opt--lead { margin-block: -22px; padding-block: 48px; box-shadow: 0 18px 40px rgba(17, 24, 39, 0.14); }
@@ -429,7 +432,7 @@ section[id] { scroll-margin-top: 90px; }
 /* FAQ accordion: used on faq.html */
 .faq-wrap { display: grid; gap: 32px; align-items: start; }
 .faq-intro { display: grid; gap: 14px; }
-.faq-title { font-size: clamp(44px, 9vw, 76px); font-weight: 900; font-stretch: 72%; font-style: italic; line-height: 0.95; }
+.faq-title { font-size: clamp(36px, 11vw, 76px); font-weight: 900; font-stretch: 72%; font-style: italic; line-height: 0.95; }
 .faq-title em { font-style: italic; color: var(--gold-ink); }
 .faq-intro > p:last-child { color: var(--ink-soft); font-size: 18px; max-width: 22em; }
 .faq-intro a, .faq-a a, .steps a { color: var(--ink); font-weight: 600; text-decoration-color: var(--gold); text-underline-offset: 3px; }
@@ -458,7 +461,7 @@ section[id] { scroll-margin-top: 90px; }
 
 /* Footer */
 .site-footer { background: var(--navy); color: var(--muted-dark); font-size: 15px; border-top: 1px solid var(--line-dark); }
-.foot-top { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 24px; padding-block: 56px 40px; }
+.foot-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px 24px; padding-block: 56px 40px; }
 .foot-brand { grid-column: 1 / -1; display: grid; gap: 16px; align-content: start; justify-items: start; }
 .foot-brand img { height: 44px; width: auto; }
 .foot-brand p { max-width: 24em; }
@@ -529,6 +532,7 @@ section[id] { scroll-margin-top: 90px; }
 @media (min-width: 760px) { .cost { grid-template-columns: repeat(3, 1fr); gap: 32px; } }
 </style>
 <style>.foot-icons{list-style:none;margin:16px 0 0;padding:0;display:flex;gap:10px}.foot-icons a{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.22);color:#F5F3EE;display:grid;place-items:center;transition:background-color .15s ease,color .15s ease}.foot-icons a:hover{background:#C9A227;border-color:#C9A227;color:#111827}.foot-icons svg{width:16px;height:16px}</style>
+<style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}h1,h2,h3,p,li,a,span,label{overflow-wrap:break-word}.foot-col ul{grid-template-columns:minmax(0,1fr)}.foot-col li{min-width:0;overflow-wrap:anywhere}</style>
 </head>
 <body>
 
@@ -727,7 +731,8 @@ section[id] { scroll-margin-top: 90px; }
         <article class="opt">
           <div class="opt-top"><h3>Training Only</h3></div>
           <p class="opt-desc">An athlete-based training program, built around your schedule.</p>
-          <p class="opt-price"><span class="big" data-aud="A$149" data-usd="US$99" data-eur="€99">A$149</span><span class="unit">/month</span></p>
+          <p class="opt-price"><span class="big" data-aud="A$149" data-usd="US$99" data-eur="€99"><span class="cur">A$</span>149</span><span class="unit">/month</span></p>
+          <p class="opt-week">That's about <span data-aud="A$34" data-usd="US$23" data-eur="€23">A$34</span> a week</p>
           <a class="btn-pill" href="https://buy.stripe.com/9B6eVc53bgnv9bb5ai0Ny06">Apply now <span aria-hidden="true">→</span></a>
           <p class="incl">What's included:</p>
           <ul class="ticks">
@@ -742,8 +747,9 @@ section[id] { scroll-margin-top: 90px; }
         <article class="opt opt--lead">
           <div class="opt-top"><h3>Athlete Performance</h3><span class="badge">Recommended</span></div>
           <p class="opt-desc">For people who play. Peak when it counts.</p>
-          <p class="opt-price"><span class="big" data-aud="A$229" data-usd="US$159" data-eur="€139">A$229</span><span class="unit">/month</span></p>
-          <a class="btn-pill btn-pill--lead" href="https://buy.stripe.com/fZufZgdzH9Z7bjjdGO0Ny04">Apply now <span aria-hidden="true">→</span></a>
+          <p class="opt-price"><span class="big" data-aud="A$229" data-usd="US$159" data-eur="€159"><span class="cur">A$</span>229</span><span class="unit">/month</span></p>
+          <p class="opt-week">That's about <span data-aud="A$53" data-usd="US$37" data-eur="€37">A$53</span> a week</p>
+          <a class="btn-pill btn-pill--lead" href="https://buy.stripe.com/aFa9AS0MV9Z75YZbyG0Ny08">Apply now <span aria-hidden="true">→</span></a>
           <p class="incl">What's included:</p>
           <ul class="ticks">
             <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Season-aware program (off, pre and in-season)</span></li>
@@ -757,7 +763,8 @@ section[id] { scroll-margin-top: 90px; }
         <article class="opt">
           <div class="opt-top"><h3>Nutrition Only</h3></div>
           <p class="opt-desc">An athlete-based diet plan that fuels your training.</p>
-          <p class="opt-price"><span class="big" data-aud="A$149" data-usd="US$99" data-eur="€99">A$149</span><span class="unit">/month</span></p>
+          <p class="opt-price"><span class="big" data-aud="A$149" data-usd="US$99" data-eur="€99"><span class="cur">A$</span>149</span><span class="unit">/month</span></p>
+          <p class="opt-week">That's about <span data-aud="A$34" data-usd="US$23" data-eur="€23">A$34</span> a week</p>
           <a class="btn-pill" href="https://buy.stripe.com/5kQ9AS53bc7fdrr8mu0Ny07">Apply now <span aria-hidden="true">→</span></a>
           <p class="incl">What's included:</p>
           <ul class="ticks">
@@ -966,7 +973,7 @@ section[id] { scroll-margin-top: 90px; }
   var amounts = document.querySelectorAll('[data-aud]');
   function setCurrency(cur) {
     buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.cur === cur)); });
-    amounts.forEach(function (el) { el.textContent = el.dataset[cur]; });
+    amounts.forEach(function (el) { var v = el.dataset[cur] || ''; if (el.classList.contains('big')) { var m = v.match(/^([^0-9]+)(.*)$/); el.innerHTML = m ? '<span class="cur">' + m[1] + '</span>' + m[2] : v; } else el.textContent = v; });
     try { localStorage.setItem('oba-currency', cur); } catch (e) {}
   }
   buttons.forEach(function (b) { b.addEventListener('click', function () { setCurrency(b.dataset.cur); }); });
