@@ -83,6 +83,8 @@ export function scaleLine(line, k) {
   else if (!x.unit && n <= 1 && v > 1) { const [name, ...more] = rest.split(','); const w = name.split(' '); w[w.length - 1] = many(w.at(-1)); rest = [w.join(' '), ...more].join(','); }
   return `${pretty(v)} ${rest}${inside ? ' ' + inside : ''}`;
 }
+/** What the Diet tab needs to know without opening the whole plan. */
+export const dietSummary = d => ({ name: d.name || '', about: d.about || '', targets: d.targets || {}, meals: d.meals?.length || 0 });
 export const lines = t => String(t || '').split('\n').map(s => s.trim()).filter(Boolean);
 export const weekDates = weekOf;
 

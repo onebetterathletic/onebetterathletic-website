@@ -69,9 +69,15 @@ function d1Store(db) {
     },
     async templates(owner) { // packed programs carry their own summary (see app/js/pack.js), so the database can leave the rest behind
       const { results } = await db.prepare(`SELECT id, CASE WHEN json_type(data, '$.plan') IS NULL THEN data
-        ELSE json_object('name', json_extract(data, '$.name'), 'weeks', json_extract(data, '$.weeks'), 'days', json_extract(data, '$.days'), 'names', json_extract(data, '$.names')) END AS data
+        ELSE json_object('name', json_extract(data, '$.name'), 'weeks', json_extract(data, '$.weeks'), 'days', json_extract(data, '$.days'), 'names', json_extract(data, '$.names'),
+          'group', json_extract(data, '$.group'), 'type', json_extract(data, '$.type'), 'level', json_extract(data, '$.level'), 'part', json_extract(data, '$.part')) END AS data
         FROM docs WHERE owner_id = ? AND kind = 'template'`).bind(owner).all();
       return results.map(r => ({ kind: 'template', id: r.id, data: JSON.parse(r.data) }));
+    },
+    async diets(owner) {
+      const { results } = await db.prepare(`SELECT id, json_extract(data, '$.name') AS name, json_extract(data, '$.about') AS about, json_extract(data, '$.targets') AS targets, json_array_length(data, '$.meals') AS meals
+        FROM docs WHERE owner_id = ? AND kind = 'dietplan'`).bind(owner).all();
+      return results.map(r => ({ kind: 'dietplan', id: r.id, data: { name: r.name || '', about: r.about || '', targets: JSON.parse(r.targets || '{}'), meals: r.meals || 0 } }));
     },
     async put(owner, kind, id, data) {
       await db.prepare(`INSERT INTO docs (owner_id, kind, id, data, updated) VALUES (?, ?, ?, ?, ?)

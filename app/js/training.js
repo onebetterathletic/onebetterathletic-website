@@ -41,19 +41,23 @@ export const lastWeek = program => Math.max(...program.phases.map(p => p.to));
 export function phaseFor(program, week) {
   return program.phases.find(p => week >= p.from && week <= p.to) || (week < 1 ? program.phases[0] : program.phases[program.phases.length - 1]);
 }
-/** "Week 3" or "Weeks 1–4", with the block's own name after it when it has one. */
+/** "Week 3" or "Weeks 1–4". */
 export const weeksText = (from, to) => from === to ? `Week ${from}` : `Weeks ${from}–${to}`;
-export const phaseTitle = p => weeksText(p.from, p.to) + (p.name && !/^weeks?\s*\d/i.test(p.name) ? `: ${p.name}` : '');
-/** Weeks written out one by one, put back together while the exercises stay the same, so the coach sees them side by side. */
+/** The blocks a program is made of. Weeks that were loaded together carry the same block. Other weeks go together while their exercises stay the same. */
 export function blocks(program) {
-  const same = ph => JSON.stringify(ph.days.map(d => [d.name.replace(/, \d+ min$/, ''), d.exercises.map(e => norm(e.name))])), out = [];
+  const same = ph => JSON.stringify(ph.days.map(d => [plainName(d), d.exercises.map(e => norm(e.name))])), out = [];
   for (const ph of program.phases) {
-    const last = out.at(-1), key = same(ph);
-    if (last && last.key === key && last.to + 1 === ph.from && ph.from === ph.to) last.to = ph.to;
-    else out.push({ key, from: ph.from, to: ph.to, name: ph.name, days: ph.days });
+    const last = out.at(-1), key = ph.block?.id || same(ph);
+    if (last && last.key === key && last.to + 1 === ph.from && (ph.block || ph.from === ph.to)) { last.to = ph.to; last.phases.push(ph); }
+    else out.push({ key, from: ph.from, to: ph.to, name: ph.block ? ph.block.name : ph.name, days: ph.days, phases: [ph] });
   }
   return out;
 }
+/** A day's name without its minutes, which can change from week to week. */
+export const plainName = day => day.name.replace(/, \d+ min$/, '');
+export const isCore = e => /^core$/i.test(e.tag || '');
+/** Core always goes at the end of the session. */
+export const coreLast = list => [...list.filter(e => !isCore(e)), ...list.filter(isCore)];
 export const allDays = program => program.phases.flatMap(p => p.days);
 export const exercisesOf = day => day.exercises || [];
 
