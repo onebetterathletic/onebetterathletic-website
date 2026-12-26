@@ -11,10 +11,10 @@ import { cellsFromHtml, parseDiet, parseProgram, toText } from './parse.js';
 import { logsIn, profile, showBlock } from './profile.js';
 import { active, avatar, checkinCard, doc, docs, facts, find, flags, notesWaiting, pct, planOf, replyBox, setEditing, signed, statusPill, unanswered } from './roster.js';
 import { STARTER_DIETS, STARTER_PROGRAMS } from './sample.js';
-import { allDays, blocks, clampWeek, coreLast, currentProgram, isCore, lastWeek, logDate, norm, parseSets, phaseFor, weekNumber, weeksText } from './training.js';
+import { allDays, blocks, clampWeek, coreLast, currentProgram, isCore, lastWeek, logDate, phaseFor, weekNumber, weeksText } from './training.js';
 import { chain, closeSheet, confirmSheet, empty, go, on, render, route, seg, sheet, toast } from './ui.js';
 import { $, addDays, ago, clone, diffDays, firstName, html, icon, monday, nice, num, sum, today, uid } from './util.js';
-import { player, searchUrl, youtubeId } from './video.js';
+import { videos } from './videos.js';
 
 export function coachTabs() {
   const n = sum(active().map(c => unanswered(c).length + notesWaiting(c).length));
@@ -64,20 +64,6 @@ function inbox() {
   const ls = active().flatMap(c => notesWaiting(c).map(l => ({ at: logDate(l), card: html`<div>${wait(logDate(l))}<article class="card pad ci"><header class="ci-who">${avatar(c)}<a href="#/client/${c.user.id}"><b>${c.user.name}</b></a><span class="muted">${l.data.name}, ${nice(logDate(l))}</span></header>${quote(firstName(c.user.name), l.data.note)}<button class="linkbtn" data-do="openLog" data-id="${c.user.id}" data-log="${l.id}">See the workout</button>${replyBox(c, 'log:' + l.id)}</article>${promise(c)}</div>` })));
   const all = [...cs, ...ls].sort((a, b) => a.at.localeCompare(b.at));
   return html`${head('Replies', all.length ? `${all.length} waiting, oldest first` : 'All caught up')}<div class="page page--wide">${all.length ? html`<div class="replies">${all.map(x => x.card)}</div>` : empty('Nothing waiting', 'New check-ins and workout notes land here.')}</div>`;
-}
-
-/* ---------- Videos ---------- */
-/** Every exercise in any program, with the video each client gets when they tap Watch. */
-function exerciseNames() {
-  const map = new Map(), add = p => p && summary(p).names.forEach(n => { const [name, demo] = [n].flat(), k = norm(name), had = map.get(k) || { key: k, name, demo: '' }; if (youtubeId(demo)) had.demo = demo; map.set(k, had); });
-  S.templates.forEach(t => add(t.data)); STARTER_PROGRAMS.forEach(t => add(t.make())); S.clients.forEach(c => { add(doc(c, 'program')); docs(c, 'pastprogram').forEach(p => add(p.data)); });
-  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
-}
-let vidSearch = '';
-function videos() {
-  const all = exerciseNames(), set = all.filter(e => youtubeId(S.shared.videos?.[e.key]?.url) || e.demo).length;
-  return html`${head('Exercise videos', 'Every exercise already opens a YouTube search, like in your sheets. Add a link here and that exact video plays inside the app, for every client.')}<div class="page page--wide"><div class="row-between wrap"><p><b>${set} of ${all.length}</b> have your own pick</p><input id="vfind" type="search" class="find" data-input="findVideo" value="${vidSearch}" placeholder="Find an exercise" aria-label="Find an exercise"></div>
-    <ul class="card list vids">${all.map(e => { const id = youtubeId(S.shared.videos?.[e.key]?.url || e.demo); return html`<li data-name="${e.name.toLowerCase()}" ${vidSearch && !e.name.toLowerCase().includes(vidSearch) ? 'hidden' : ''}><button class="linkrow" data-do="editVideo" data-k="${e.key}" data-name="${e.name}">${icon(id ? 'check' : 'play', id ? 'lead' : 'go')}<span><b>${e.name}</b><span>${id ? 'Plays in the app' : 'Opens a YouTube search'}</span></span>${icon('edit', 'go')}</button></li>`; })}</ul></div>`;
 }
 
 /* ---------- Settings ---------- */
@@ -247,13 +233,6 @@ on({
   async sendReply(f) { const c = find(f.dataset.id); await coachSave(c, 'reply', f.dataset.key, { text: f.text.value.trim(), date: today() }); setEditing(''); closeSheet(); render(); toast(`Sent to ${firstName(c.user.name)}`); },
   editReply(el) { setEditing(el.dataset.k); render(); },
   findClient(el) { search = el.value.trim().toLowerCase(); document.querySelectorAll('.rrow[data-name]').forEach(r => { r.hidden = !r.dataset.name.includes(search); }); },
-  findVideo(el) { vidSearch = el.value.trim().toLowerCase(); document.querySelectorAll('.vids li').forEach(r => { r.hidden = !r.dataset.name.includes(vidSearch); }); },
-  editVideo(el) {
-    const { k, name } = el.dataset, had = S.shared.videos?.[k]?.url || '', id = youtubeId(had);
-    sheet(name, html`${id ? player(id, name) : ''}<form data-submit="saveVideo" data-k="${k}" data-name="${name}" class="stack"><ol class="steps"><li><span>Find one you like. <a href="${searchUrl(name)}" target="_blank" rel="noopener">Search YouTube for ${name}</a></span></li><li><span>On the video, press Share, then Copy link.</span></li><li><span>Paste it here and save.</span></li></ol><label>YouTube link<input name="url" type="url" value="${had}" placeholder="https://youtu.be/..." autocomplete="off"></label><button class="btn">Save</button>${had ? html`<button type="button" class="linkbtn danger" data-do="dropVideo" data-k="${k}">Go back to the YouTube search</button>` : ''}</form>`, { wide: true });
-  },
-  async saveVideo(f) { const url = f.url.value.trim(); if (!youtubeId(url)) throw new Error('That isn’t a link to one YouTube video. Press Share on the video, then Copy link.'); await saveShared({ videos: { ...S.shared.videos, [f.dataset.k]: { name: f.dataset.name, url } } }); closeSheet(); render(); toast('Saved. Every client gets this one now'); },
-  async dropVideo(el) { const v = { ...S.shared.videos }; delete v[el.dataset.k]; await saveShared({ videos: v }); closeSheet(); render(); toast('Back to the YouTube search'); },
   async savePlans(f) { await saveShared({ plans: Object.fromEntries(Object.keys(PLANS).map(p => [p, { can: Object.keys(FEATURES).filter(k => f.elements[`${p}:${k}`].checked), replies: f.elements[`${p}:replies`].value.trim().replace(/\.$/, '') || PLANS[p].replies }])) }); render(); toast('Saved. It’s live for everyone now'); },
   async saveContact(f) {
     const billing = f.billing.value.trim(), wa = f.whatsapp.value.trim();

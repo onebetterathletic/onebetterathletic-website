@@ -112,11 +112,17 @@ export async function coachSave(client, kind, id, data) {
   await call('PUT', '/doc', { client: client.user.id, kind, id, data });
   setLocal(client.docs, kind, id, data);
 }
-/** One copy for every client: exercise videos, WhatsApp number, billing link. */
-export async function saveShared(change) {
-  const data = { ...S.shared, ...change };
-  await call('PUT', '/doc', { kind: 'shared', id: 'main', data });
-  S.shared = data;
+let sending = Promise.resolve();
+/**
+ * One copy for every client: exercise videos, WhatsApp number, billing link.
+ * Shown straight away and sent one at a time, so two quick changes can't undo each other.
+ */
+export function saveShared(change, undo) {
+  const before = Object.fromEntries(Object.keys(change).map(k => [k, S.shared[k]]));
+  S.shared = { ...S.shared, ...change };
+  const sent = sending.catch(() => {}).then(() => call('PUT', '/doc', { kind: 'shared', id: 'main', data: S.shared }));
+  sending = sent;
+  return sent.catch(e => { S.shared = { ...S.shared, ...(undo ? undo(S.shared) : before) }; throw e; });
 }
 export async function logout() {
   await flush();
