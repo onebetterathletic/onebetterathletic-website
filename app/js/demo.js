@@ -6,7 +6,7 @@ import { summary } from './pack.js';
 import { cuttingDiet, cuttingProgram } from './sample.js';
 import { norm, parseSets, phaseFor } from './training.js';
 
-const KEY = 'oba:demo5';
+const KEY = 'oba:demo6';
 let mem = null;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* keep going in memory */ } };
 function data() {
