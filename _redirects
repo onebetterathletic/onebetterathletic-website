@@ -4,3 +4,4 @@
 /cancel-my-plan /cancel 301
 /leave-a-review /review 301
 /reviews /review 301
+/app/v/:release/* /app/:splat 200
