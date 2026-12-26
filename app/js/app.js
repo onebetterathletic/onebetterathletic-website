@@ -1,6 +1,6 @@
 // Starts the app: signs in, picks the client or coach side, and routes between screens.
 import { S, call, flush, load, logout, passwordKey, demoUser } from './api.js';
-import { on, render, route, setRenderer, sheet, toast, go, closeSheet } from './ui.js';
+import { on, render, route, setRenderer, sheet, tick, toast, go, closeSheet } from './ui.js';
 import { $, html, icon, firstName } from './util.js';
 import { clientScreen, clientTabs } from './client.js';
 import { coachScreen, coachSide, coachTabs } from './coach.js';
@@ -36,6 +36,12 @@ const loginScreen = () => door('Welcome back.', 'Sign in with the email Calum se
   <label>Email<input id="li-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" required></label>
   <label>Password<input id="li-pass" name="password" type="password" autocomplete="current-password" required></label>
   <button class="btn">Sign in</button></form><p class="small muted">Forgot your password? Message Calum for a new link.</p>`);
+/** A new password typed twice, with rules that tick themselves off. Kept in one place so every form asks the same way. */
+const newPassword = (id, label, min) => html`<label>${label}<input id="${id}" name="password" type="password" autocomplete="new-password" minlength="${min}" data-input="checkPassword" required aria-describedby="${id}-rules"></label>
+  <label>Confirm password<input id="${id}-again" name="confirm" type="password" autocomplete="new-password" data-input="checkPassword" required></label>
+  <ul class="rules" id="${id}-rules"><li data-rule="long">${tick(false)}At least ${min} characters</li><li data-rule="same">${tick(false)}Both passwords match</li></ul>
+  <label class="check"><input id="${id}-show" type="checkbox" data-change="showPassword">${tick(false)}<span>Show password</span></label>`;
+const chosenPassword = f => { if (f.password.value !== f.confirm.value) throw new Error('The two passwords don’t match.'); return f.password.value; };
 let invite = null;
 function joinScreen(token) {
   if (!invite || invite.token !== token) {
@@ -44,27 +50,33 @@ function joinScreen(token) {
   }
   if (invite.error) return door('Link not working', invite.error, html`<a class="btn" href="#/today">Go to sign in</a>`);
   if (!invite.email) return door('One moment', 'Opening your invite.', '');
-  return door(`Welcome, ${firstName(invite.name)}.`, 'Choose a password and you’re in.', html`<form data-submit="join" class="stack">
+  return door(`Welcome, ${firstName(invite.name)}.`, 'Choose a password and you’re in. Three random words works well.', html`<form data-submit="join" class="stack">
     <label>Email<input value="${invite.email}" type="email" autocomplete="username" readonly></label>
-    <label>New password<input id="jn-pass" name="password" type="password" autocomplete="new-password" minlength="10" required aria-describedby="jn-hint"></label>
-    <p id="jn-hint" class="small muted">At least 10 characters. Three random words works well.</p>
+    ${newPassword('jn-pass', 'New password', 10)}
     <button class="btn">Start</button></form>`);
 }
-const setupScreen = code => door('Welcome, coach.', 'Choose your login. You only do this once, and only you can see your password.', html`<form data-submit="setup" class="stack">
+const setupScreen = code => door('Welcome, coach.', 'Choose your login. You only do this once. Pick a password you don’t use anywhere else.', html`<form data-submit="setup" class="stack">
   ${code ? html`<input type="hidden" name="code" value="${code}">` : html`<label>Setup code<input name="code" autocomplete="off" required></label>`}<label>Your name<input name="name" value="Calum Gahan" required></label>
   <label>Email<input name="email" type="email" autocomplete="username" required></label>
-  <label>Password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><p class="small muted">At least 12 characters, and not one you use anywhere else.</p>
+  ${newPassword('su-pass', 'Password', 12)}
   <button class="btn">Create my login</button></form>`);
 
 async function start() { status = await load(); render(); }
 on({
   retry: start,
   async signIn(f) { const email = f.email.value; await call('POST', '/login', { email, key: await passwordKey(email, f.password.value) }); await start(); },
-  async join(f) { await call('POST', '/join/' + invite.token, { key: await passwordKey(invite.email, f.password.value) }); history.replaceState(null, '', '#/today'); await start(); },
-  async setup(f) { const email = f.email.value; await call('POST', '/setup', { code: f.code.value.trim(), name: f.name.value, email, key: await passwordKey(email, f.password.value) }); history.replaceState(null, '', '#/clients'); await start(); },
+  async join(f) { await call('POST', '/join/' + invite.token, { key: await passwordKey(invite.email, chosenPassword(f)) }); history.replaceState(null, '', '#/today'); await start(); },
+  async setup(f) { const email = f.email.value; await call('POST', '/setup', { code: f.code.value.trim(), name: f.name.value, email, key: await passwordKey(email, chosenPassword(f)) }); history.replaceState(null, '', '#/clients'); await start(); },
+  checkPassword({ form: f }) {
+    const a = f.password, b = f.confirm, same = b.value !== '' && a.value === b.value;
+    const mark = (rule, ok) => $(`[data-rule=${rule}] .tick`, f).classList.toggle('on', ok);
+    mark('long', a.value.length >= a.minLength); mark('same', same);
+    b.setCustomValidity(same ? '' : 'Both passwords need to match.');
+  },
+  showPassword({ form: f, checked }) { for (const i of f.querySelectorAll('[autocomplete$=password]')) i.type = checked ? 'text' : 'password'; },
   async signOut() { await flush(); if (S.pending) throw new Error('Some of what you logged hasn’t been sent yet. Get back online first, then sign out.'); await logout(); S.me = null; S.docs = []; status = 'login'; closeSheet(); history.replaceState(null, '', '#/'); render(); },
-  askPassword() { sheet('Change my password', html`<form data-submit="savePassword" class="stack"><input type="hidden" autocomplete="username" value="${S.me.email}"><label>Password now<input name="old" type="password" autocomplete="current-password" required></label><label>New password<input name="next" type="password" autocomplete="new-password" minlength="10" required><small>At least 10 characters. Three random words works well.</small></label><button class="btn">Change it</button></form>`); },
-  async savePassword(f) { const e = S.me.email; await call('POST', '/password', { old: await passwordKey(e, f.old.value), key: await passwordKey(e, f.next.value) }); closeSheet(); toast('Password changed. Other phones and computers are signed out'); },
+  askPassword() { sheet('Change my password', html`<form data-submit="savePassword" class="stack"><input type="hidden" autocomplete="username" value="${S.me.email}"><label>Password now<input name="old" type="password" autocomplete="current-password" required></label>${newPassword('cp-pass', 'New password', S.me.role === 'coach' ? 12 : 10)}<button class="btn">Change it</button></form>`); },
+  async savePassword(f) { const e = S.me.email; await call('POST', '/password', { old: await passwordKey(e, f.old.value), key: await passwordKey(e, chosenPassword(f)) }); closeSheet(); toast('Password changed. Other phones and computers are signed out'); },
   async demoAs(el) { demoUser.set(el.value); history.replaceState(null, '', '#/'); await start(); scrollTo(0, 0); },
   async demoReset() { demoUser.reset(); localStorage.removeItem('oba:active'); localStorage.removeItem('oba:setup'); closeSheet(); await start(); toast('Demo is back to the start.'); },
 });
