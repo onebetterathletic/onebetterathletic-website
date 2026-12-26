@@ -1,6 +1,7 @@
 // Talks to the server (or the in-browser demo), keeps a copy on the phone so
 // nothing is lost when the gym has no signal, and sends saved changes when it returns.
 import { demoCall, demoUser } from './demo.js';
+import { PACKED, pack, summary, unpack } from './pack.js';
 import { today } from './util.js';
 
 const CACHE = 'oba:cache', OUTBOX = 'oba:outbox';
@@ -11,7 +12,16 @@ export const S = { demo: false, me: null, docs: [], locked: '', clients: [], tem
 
 export class Fail extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
+/** Programs travel packed. Everything else in the app only ever sees them opened up. */
+const unpacked = docs => docs.map(d => PACKED.includes(d.kind) ? { ...d, data: unpack(d.data) } : d);
 export async function call(method, path, body) {
+  const r = await send(method, path, PACKED.includes(body?.kind) ? { ...body, data: pack(body.data) } : body);
+  if (r.docs) r.docs = unpacked(r.docs);
+  if (r.clients) for (const c of r.clients) c.docs = unpacked(c.docs);
+  if (r.program) r.program = unpack(r.program);
+  return r;
+}
+async function send(method, path, body) {
   if (S.demo) return demoCall(method, path, body);
   let res;
   try {
@@ -53,7 +63,8 @@ export async function load() {
 }
 function apply(s) {
   S.me = s.me; S.locked = s.locked || ''; S.shared = s.shared || {};
-  S.docs = s.docs || []; S.clients = s.clients || []; S.templates = s.templates || [];
+  S.docs = s.docs || []; S.clients = s.clients || [];
+  S.templates = (s.templates || []).map(t => ({ ...t, data: summary(t.data) }));
   for (const p of outbox()) if (p.me === S.me.id) setLocal(S.docs, p.kind, p.id, p.data);
 }
 
@@ -69,7 +80,7 @@ const outbox = () => S.demo ? [] : read(OUTBOX, []);
 /** Client saves: shown straight away, kept on the phone, sent when there's signal. */
 export function save(kind, id, data) {
   setLocal(S.docs, kind, id, data);
-  if (S.demo) { demoCall('PUT', '/doc', { kind, id, data }).catch(console.error); return; }
+  if (S.demo) { call('PUT', '/doc', { kind, id, data }).catch(console.error); return; }
   write(CACHE, { me: S.me, docs: S.docs, locked: S.locked, shared: S.shared });
   const q = outbox().filter(p => !(p.kind === kind && p.id === id));
   q.push({ me: S.me.id, kind, id, data, n: Date.now() + Math.random() });

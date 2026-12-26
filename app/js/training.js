@@ -1,32 +1,58 @@
 // Reading a program: sets, weeks, last time's numbers, what to lift next.
 import { addDays, diffDays, monday, sum, today, weekOf } from './util.js';
 
-/** "12, 10, 8, 8" / "4 x 10 ea" / "4 rounds · 45 sec" / "4 x 12 + 1 drop set" -> one entry per set */
+/**
+ * One entry per set. Reads "12, 10, 8, 8", "4 x 10 ea", "4 rounds · 45 sec", "4 x 12 + 1 drop set of 10", "8 x 50 m", "10 sec, 5 sec".
+ * secs = a timed set. reps = one clear number, with unit when it's a distance, laps or calories.
+ * Anything else ("Max", "10 + 10", "4/6 reps") keeps its words in text, so nobody gets credit for a number we guessed.
+ */
 export function parseSets(text) {
   const t = String(text || '').toLowerCase().replace(/×/g, 'x').trim();
   if (!t) return [{ target: '' }];
-  const time = s => { const m = s.match(/(\d+(?:\.\d+)?)\s*(sec|s\b|min|m\b)/); return m ? Math.round(+m[1] * (m[2].startsWith('m') ? 60 : 1)) : null; };
-  const each = /\b(ea|each|per side|e\/s)\b/.test(t) ? ' each' : '';
-  const drop = +(t.match(/\+\s*(\d+)?\s*drop/) ? (t.match(/\+\s*(\d+)?\s*drop/)[1] || 1) : 0);
-  const main = t.replace(/\+.*drop.*/, '').trim();
-  let sets;
+  const [, main, count, dropText = ''] = t.match(/^(.*?)(?:\+\s*(\d+)?\s*drop(?:\s*sets?)?\s*(?:of|,)?\s*(.*))?$/), drops = /\+\s*\d*\s*drop/.test(t) ? +(count || 1) : 0;
+  const each = /\b(ea|each|per side|e\/s)\b/.test(main) ? ' each' : '';
   const m = main.match(/^(\d+)\s*(?:x|sets?(?:\s*of)?|rounds?)\s*[·:,-]?\s*(.*)$/);
-  if (m) sets = Array.from({ length: Math.min(+m[1], 12) }, () => one(m[2], time(m[2]), each));
-  else if (/^\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)+/.test(main)) sets = main.split(',').map(s => one(s, null, each));
-  else sets = [one(main, time(main), each)];
-  for (let i = 0; i < Math.min(drop, 4); i++) sets.push({ target: 'drop', type: 'drop' });
+  const sets = m ? Array.from({ length: Math.min(+m[1], 12) }, () => one(m[2], each)) : main.split(',').map(s => one(s, each));
+  for (let i = 0; i < Math.min(drops, 4); i++) sets.push({ ...one(dropText.replace(/reps/, ''), each), target: 'drop', type: 'drop' });
   return sets;
 }
-function one(s, secs, each) {
-  if (secs) return { target: secs >= 60 && secs % 60 === 0 ? `${secs / 60} min${each}` : `${secs} sec${each}`, secs };
-  const r = String(s).match(/\d+(?:\s*[-–]\s*\d+)?/);
-  return r ? { target: r[0].replace(/\s/g, '') + each, reps: +r[0].match(/\d+/g).pop() } : { target: String(s).trim() };
+const UNITS = [[/^m(et(er|re)s?)?$/, 'm'], [/^km$/, 'km'], [/^laps?$/, 'laps'], [/^cals?$/, 'cal']];
+function one(raw, each) {
+  const s = raw.replace(/\(.*?\)/g, '').replace(/\b(ea|each|per side|e\/s|reps?)\b/g, '').replace(/\s+/g, ' ').trim();
+  const time = s.match(/^(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?\s*(s|secs?|seconds?|mins?|minutes?)\b/);
+  if (time) { const secs = Math.round(+(time[2] || time[1]) * (time[3].startsWith('m') ? 60 : 1)); return { target: secs >= 60 && secs % 60 === 0 ? `${secs / 60} min${each}` : `${secs} sec${each}`, secs }; }
+  const n = s.match(/^(\d+)(?:\s*[-–]\s*(\d+))?\s*([a-z]*)$/), unit = UNITS.find(([re]) => re.test(n ? n[3] : s.match(/^\d+ ?([a-z]*) ?\/ ?\d+ ?\1$/)?.[1] || s.match(/^[\d ]+\/ ?\d+ ([a-z]+)$/)?.[1] || ''))?.[1];
+  if (n && (unit || !n[3])) return { target: `${n[1]}${n[2] ? '-' + n[2] : ''}${unit ? ' ' + unit : ''}${each}`, reps: +(n[2] || n[1]), ...(unit && { unit }) };
+  if (!s) return { target: '' };
+  const lead = !/[+/]/.test(s) && s.match(/^(\d+)(?:\s*[-–]\s*(\d+))?/); // "10 @ 70%", "8 slow"
+  if (lead) return { target: s + each, reps: +(lead[2] || lead[1]) };
+  const words = (unit ? s.replace(/[a-z]+/g, '') : s).replace(/\s*([+/])\s*/g, '$1').trim();
+  return { target: `${words}${unit ? ' ' + unit : ''}${each}`, text: words === 'amrap' ? 'AMRAP' : words[0].toUpperCase() + words.slice(1), ...(unit && { unit }) };
+}
+/** What a set was, in words: "45 sec", "2 min", "50 m", "10", "10+10". */
+export function setAmount(s) {
+  if (s.secs) return s.secs >= 120 && s.secs % 30 === 0 ? `${s.secs / 60} min` : `${s.secs} sec`;
+  const n = s.reps ?? s.text;
+  return n == null ? 'Done' : s.unit ? `${n} ${n === 1 && s.unit === 'laps' ? 'lap' : s.unit}` : String(n);
 }
 
 export const weekNumber = (program, date = today()) => Math.floor(diffDays(monday(program.start), monday(date)) / 7) + 1;
 export const lastWeek = program => Math.max(...program.phases.map(p => p.to));
 export function phaseFor(program, week) {
   return program.phases.find(p => week >= p.from && week <= p.to) || (week < 1 ? program.phases[0] : program.phases[program.phases.length - 1]);
+}
+/** "Week 3" or "Weeks 1–4", with the block's own name after it when it has one. */
+export const weeksText = (from, to) => from === to ? `Week ${from}` : `Weeks ${from}–${to}`;
+export const phaseTitle = p => weeksText(p.from, p.to) + (p.name && !/^weeks?\s*\d/i.test(p.name) ? `: ${p.name}` : '');
+/** Weeks written out one by one, put back together while the exercises stay the same, so the coach sees them side by side. */
+export function blocks(program) {
+  const same = ph => JSON.stringify(ph.days.map(d => [d.name.replace(/, \d+ min$/, ''), d.exercises.map(e => norm(e.name))])), out = [];
+  for (const ph of program.phases) {
+    const last = out.at(-1), key = same(ph);
+    if (last && last.key === key && last.to + 1 === ph.from && ph.from === ph.to) last.to = ph.to;
+    else out.push({ key, from: ph.from, to: ph.to, name: ph.name, days: ph.days });
+  }
+  return out;
 }
 export const allDays = program => program.phases.flatMap(p => p.days);
 export const exercisesOf = day => day.exercises || [];
@@ -40,6 +66,13 @@ export function groups(day) {
     if (last && last.key === key) last.items.push(ex); else res.push({ key, items: [ex] });
   }
   return res;
+}
+
+/** How to run exercises that share a letter. */
+export function groupKind(items) {
+  const mins = items[0].note?.match(/as many rounds as you can(?: in (\d+) min)?/i);
+  if (mins) return { label: mins[0], amrap: true, mins: +mins[1] || 0 };
+  return { label: /^core$/i.test(items[0].tag) ? 'Core circuit' : items.length === 2 ? 'Superset' : 'Circuit' };
 }
 
 export const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -64,7 +97,7 @@ export const STEP = { kg: 2.5, lb: 5 / 2.20462 };
 export function nextLoad(ex, prev, units = 'kg') {
   if (!prev) return null;
   const plan = parseSets(ex.sets);
-  const main = plan.filter(s => s.reps);
+  const main = plan.filter(s => s.reps && !s.unit && s.type !== 'drop');
   if (!main.length || prev.scheme !== ex.sets) return null;
   const got = prev.sets.slice(0, main.length);
   const hitAll = got.length === main.length && got.every((s, i) => s.kg > 0 && (s.reps || 0) >= main[i].reps);
@@ -72,9 +105,9 @@ export function nextLoad(ex, prev, units = 'kg') {
 }
 
 export const logDate = l => l.id.slice(0, 10);
-export const e1rm = s => !s.secs && s.kg > 0 && s.reps > 0 && s.reps <= 12 ? s.kg * (1 + (s.reps === 1 ? 0 : s.reps / 30)) : 0;
+export const e1rm = s => !s.secs && !s.unit && s.kg > 0 && s.reps > 0 && s.reps <= 12 ? s.kg * (1 + (s.reps === 1 ? 0 : s.reps / 30)) : 0;
 export const bestOf = sets => Math.max(0, ...sets.filter(s => s.done).map(e1rm));
-export const volume = log => sum((log.exercises || []).flatMap(e => e.sets.filter(s => s.done && !s.secs && s.kg && s.reps).map(s => s.kg * s.reps)));
+export const volume = log => sum((log.exercises || []).flatMap(e => e.sets.filter(s => s.done && !s.secs && !s.unit && s.kg && s.reps).map(s => s.kg * s.reps)));
 
 /** Best estimated max per workout for every loaded exercise. */
 export function strengthHistory(logs) {
@@ -152,12 +185,12 @@ export function exerciseHistory(logs) {
     const k = norm(e.name), had = map.get(k) || { key: k, name: e.name, sessions: [] };
     map.set(k, had);
     had.sessions.push({ id: l.id, date: logDate(l), workout: l.data.name, week: l.data.week, scheme: e.scheme, sets,
-      top: Math.max(0, ...sets.map(s => s.kg || 0)), max: bestOf(e.sets), total: sum(sets.map(s => (s.kg || 0) * (s.reps || 0))), reps: Math.max(0, ...sets.map(s => s.reps || 0)), secs: Math.max(0, ...sets.map(s => s.secs || 0)) });
+      top: Math.max(0, ...sets.map(s => s.kg || 0)), max: bestOf(e.sets), total: sum(sets.map(s => s.unit ? 0 : (s.kg || 0) * (s.reps || 0))), reps: Math.max(0, ...sets.map(s => s.reps || 0)), secs: Math.max(0, ...sets.map(s => s.secs || 0)) });
   }
   return [...map.values()].map(x => {
     const kind = x.sessions.some(s => s.top) ? 'kg' : x.sessions.some(s => s.secs) ? 'secs' : 'reps', key = { kg: 'top', secs: 'secs', reps: 'reps' }[kind];
     const pts = x.sessions.filter(s => s[key] > 0), first = pts[0]?.[key] || 0, last = pts.at(-1)?.[key] || 0;
-    return { ...x, kind, first, last, gain: last - first, best: pts.reduce((a, s) => s[key] > (a?.[key] || 0) ? s : a, null), date: x.sessions.at(-1).date };
+    return { ...x, kind, unit: x.sessions.at(-1).sets[0].unit || '', first, last, gain: last - first, best: pts.reduce((a, s) => s[key] > (a?.[key] || 0) ? s : a, null), date: x.sessions.at(-1).date };
   });
 }
 /** Average change in estimated max across their lifts, in percent, since a date. */

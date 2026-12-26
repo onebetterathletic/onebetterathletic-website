@@ -67,6 +67,12 @@ function d1Store(db) {
       const r = await db.prepare('SELECT data FROM docs WHERE owner_id = ? AND kind = ? AND id = ?').bind(owner, kind, id).first();
       return r && { kind, id, data: JSON.parse(r.data) };
     },
+    async templates(owner) { // packed programs carry their own summary (see app/js/pack.js), so the database can leave the rest behind
+      const { results } = await db.prepare(`SELECT id, CASE WHEN json_type(data, '$.plan') IS NULL THEN data
+        ELSE json_object('name', json_extract(data, '$.name'), 'weeks', json_extract(data, '$.weeks'), 'days', json_extract(data, '$.days'), 'names', json_extract(data, '$.names')) END AS data
+        FROM docs WHERE owner_id = ? AND kind = 'template'`).bind(owner).all();
+      return results.map(r => ({ kind: 'template', id: r.id, data: JSON.parse(r.data) }));
+    },
     async put(owner, kind, id, data) {
       await db.prepare(`INSERT INTO docs (owner_id, kind, id, data, updated) VALUES (?, ?, ?, ?, ?)
         ON CONFLICT (owner_id, kind, id) DO UPDATE SET data = excluded.data, updated = excluded.updated`)

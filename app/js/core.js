@@ -89,7 +89,7 @@ function daysAgo(today, n) {
 }
 
 /**
- * store: { bills() (what Stripe last told us, one per customer), users(), user(id), saveUser(u), removeUser(id), docs(ownerId, from) (everything except photo images; with `from`, only workouts and days since that date), doc(ownerId, kind, id), put(ownerId, kind, id, data), del(ownerId, kind, id) }
+ * store: { bills() (what Stripe last told us, one per customer), users(), user(id), saveUser(u), removeUser(id), docs(ownerId, from) (everything except photo images; with `from`, only workouts and days since that date), doc(ownerId, kind, id), templates(ownerId) (saved programs: name, weeks, days a week and exercise names only), put(ownerId, kind, id, data), del(ownerId, kind, id) }
  * me: the signed-in user record
  */
 export async function handle(store, me, method, path, body, today) {
@@ -106,8 +106,15 @@ export async function handle(store, me, method, path, body, today) {
       const docs = await store.docs(u.id, from);
       return { user: publicUser(u), docs: withBilling(u, docs, bills) };
     }));
-    const own = await store.docs(me.id);
-    return { me: publicUser(me), clients, templates: own.filter(d => d.kind === 'template'), shared: sharedOf(own) };
+    return { me: publicUser(me), clients, templates: await store.templates(me.id), shared: sharedOf([await store.doc(me.id, 'shared', 'main')]) };
+  }
+
+  // One saved program in full. The list above only carries names, because a long one is big.
+  if (method === 'GET' && root === 'template') {
+    if (!coach) fail(403, 'Coach only.');
+    const d = await store.doc(me.id, 'template', a);
+    if (!d) fail(404, 'That program isn’t there any more.');
+    return { program: d.data };
   }
 
   if (method === 'GET' && root === 'client') {
