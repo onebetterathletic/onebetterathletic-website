@@ -5,6 +5,14 @@
   X-Robots-Tag: noindex
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
 
+# Check for a newer version every time, so app updates show straight away
+/app/js/*
+  Cache-Control: no-cache
+/app/app.css
+  Cache-Control: no-cache
+/app/sw.js
+  Cache-Control: no-cache
+
 # Hidden page: Calum sends the link himself
 /one-on-one*
   X-Robots-Tag: noindex, nofollow

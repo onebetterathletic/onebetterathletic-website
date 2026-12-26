@@ -38,10 +38,20 @@ const loginScreen = () => door('Welcome back.', 'Sign in with the email Calum se
   <button class="btn">Sign in</button></form><p class="small muted">Forgot your password? Message Calum for a new link.</p>`);
 /** A new password typed twice, with rules that tick themselves off. Kept in one place so every form asks the same way. */
 const newPassword = (id, label, min) => html`<label>${label}<input id="${id}" name="password" type="password" autocomplete="new-password" minlength="${min}" data-input="checkPassword" required aria-describedby="${id}-rules"></label>
-  <label>Confirm password<input id="${id}-again" name="confirm" type="password" autocomplete="new-password" data-input="checkPassword" required></label>
-  <ul class="rules" id="${id}-rules"><li data-rule="long">${tick(false)}At least ${min} characters</li><li data-rule="same">${tick(false)}Both passwords match</li></ul>
+  <ul class="rules" id="${id}-rules"><li data-rule="long">${tick(false)}At least ${min} characters</li><li data-rule="capital">${tick(false)}A capital letter</li><li data-rule="number">${tick(false)}A number</li></ul>
+  <label>Confirm password<input id="${id}-again" name="confirm" type="password" autocomplete="new-password" data-input="checkPassword" required aria-describedby="${id}-same"></label>
+  <ul class="rules" id="${id}-same"><li data-rule="same">${tick(false)}Both passwords match</li></ul>
   <label class="check"><input id="${id}-show" type="checkbox" data-change="showPassword">${tick(false)}<span>Show password</span></label>`;
-const chosenPassword = f => { if (f.password.value !== f.confirm.value) throw new Error('The two passwords don’t match.'); return f.password.value; };
+const passwordRules = f => {
+  const a = f.password.value, b = f.confirm.value;
+  return { long: a.length >= f.password.minLength, capital: /\p{Lu}/u.test(a), number: /\d/.test(a), same: b !== '' && a === b };
+};
+const passwordProblem = ok => !ok.long ? 'Make it a bit longer.' : !ok.capital ? 'Add a capital letter.' : !ok.number ? 'Add a number.' : '';
+const chosenPassword = f => {
+  const ok = passwordRules(f), problem = passwordProblem(ok) || (ok.same ? '' : 'Both passwords need to match.');
+  if (problem) throw new Error(problem);
+  return f.password.value;
+};
 let invite = null;
 function joinScreen(token) {
   if (!invite || invite.token !== token) {
@@ -50,7 +60,7 @@ function joinScreen(token) {
   }
   if (invite.error) return door('Link not working', invite.error, html`<a class="btn" href="#/today">Go to sign in</a>`);
   if (!invite.email) return door('One moment', 'Opening your invite.', '');
-  return door(`Welcome, ${firstName(invite.name)}.`, 'Choose a password and you’re in. Three random words works well.', html`<form data-submit="join" class="stack">
+  return door(`Welcome, ${firstName(invite.name)}.`, 'Choose a password and you’re in.', html`<form data-submit="join" class="stack">
     <label>Email<input value="${invite.email}" type="email" autocomplete="username" readonly></label>
     ${newPassword('jn-pass', 'New password', 10)}
     <button class="btn">Start</button></form>`);
@@ -68,10 +78,10 @@ on({
   async join(f) { await call('POST', '/join/' + invite.token, { key: await passwordKey(invite.email, chosenPassword(f)) }); history.replaceState(null, '', '#/today'); await start(); },
   async setup(f) { const email = f.email.value; await call('POST', '/setup', { code: f.code.value.trim(), name: f.name.value, email, key: await passwordKey(email, chosenPassword(f)) }); history.replaceState(null, '', '#/clients'); await start(); },
   checkPassword({ form: f }) {
-    const a = f.password, b = f.confirm, same = b.value !== '' && a.value === b.value;
-    const mark = (rule, ok) => $(`[data-rule=${rule}] .tick`, f).classList.toggle('on', ok);
-    mark('long', a.value.length >= a.minLength); mark('same', same);
-    b.setCustomValidity(same ? '' : 'Both passwords need to match.');
+    const ok = passwordRules(f);
+    for (const rule in ok) $(`[data-rule=${rule}] .tick`, f).classList.toggle('on', ok[rule]);
+    f.password.setCustomValidity(passwordProblem(ok));
+    f.confirm.setCustomValidity(ok.same ? '' : 'Both passwords need to match.');
   },
   showPassword({ form: f, checked }) { for (const i of f.querySelectorAll('[autocomplete$=password]')) i.type = checked ? 'text' : 'password'; },
   async signOut() { await flush(); if (S.pending) throw new Error('Some of what you logged hasn’t been sent yet. Get back online first, then sign out.'); await logout(); S.me = null; S.docs = []; status = 'login'; closeSheet(); history.replaceState(null, '', '#/'); render(); },
