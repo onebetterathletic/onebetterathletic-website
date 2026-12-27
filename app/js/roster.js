@@ -17,6 +17,8 @@ export const planOf = c => PLANS[doc(c, 'membership')?.plan] ? planWith(doc(c, '
 export const unanswered = c => docs(c, 'checkin').filter(x => !doc(c, 'reply', 'checkin:' + x.id) && diffDays(x.id, today()) < 28);
 /** Workout notes that are owed an answer. On plans without note replies they show on the weekly check-in instead. */
 export const notesWaiting = c => planOf(c)?.can.notes ? doneLogs(docs(c, 'log')).filter(l => l.data.note && !doc(c, 'reply', 'log:' + l.id) && diffDays(logDate(l), today()) < 10) : [];
+/** Form videos he hasn't given tips on yet, oldest first. */
+export const clipsWaiting = c => planOf(c)?.can.form ? docs(c, 'clip').filter(x => !x.data.gone && !doc(c, 'reply', 'clip:' + x.id)).sort((a, b) => a.data.at - b.data.at) : [];
 
 const loaded = new WeakSet();
 /** The list only carries the last five weeks. Opening a profile fetches everything they've ever logged. */
@@ -34,7 +36,7 @@ export function facts(c) {
   const food = diet && counted.length ? sum(counted.map(d => adherence(diet, d, doc(c, 'day', d)))) / counted.length : null;
   const t = trend(weights(c.docs)), w = t.at(-1), before = t.filter(x => diffDays(x.date, today()) >= 7).at(-1);
   const avg = k => { const v = days.map(d => doc(c, 'day', d)?.[k]).filter(x => x != null); return v.length ? sum(v) / v.length : null; };
-  const touch = [...logs.map(logDate), ...docs(c, 'day').map(d => d.id), ...docs(c, 'checkin').map(d => d.data.date)].filter(d => d <= today()).sort().at(-1);
+  const touch = [...logs.map(logDate), ...docs(c, 'day').map(d => d.id), ...docs(c, 'checkin').map(d => d.data.date), ...docs(c, 'clip').map(d => d.data.date)].filter(d => d <= today()).sort().at(-1);
   const H = p?.can.habits ? habitsOf(c.docs) : null, habits = H?.tally(addDays(today(), -7), addDays(today(), -1)) || null;
   return { p, program, diet, H, habits, wk: over ? null : wk, over, four: started ? completion(program, logs, today(), 4) : null, strength: p?.can.train ? strengthGain(logs, addDays(today(), -28)) : null,
     food, weight: w?.v, change: w && before ? w.v - before.v : null, sleep: avg('sleep'), water: avg('water'), active: touch || c.user.lastSeen };
@@ -50,6 +52,7 @@ export function flags(c) {
   for (const a of docs(c, 'ask')) if (f.p && !f.p.can[a.id] && a.data.date > seen && FEATURES[a.id]) add(1, `Asked about: ${FEATURES[a.id]}`, base + '/membership', 'up');
   for (const x of unanswered(c)) add(2, `Check-in from ${nice(x.data.date || x.id)} is waiting for a reply`, '#/inbox', 'inbox');
   for (const l of notesWaiting(c)) add(3, `Left a note on ${l.data.name}`, '#/inbox', 'note');
+  for (const x of clipsWaiting(c)) add(2, `Sent a video of ${x.data.exercise}`, `${base}/form/${x.id}`, 'film');
   if (f.p?.can.train && !doc(c, 'program')) add(1, 'Needs a program', `#/program/${c.user.id}`, 'train');
   if (f.p?.can.eat && !doc(c, 'diet')) add(1, 'Needs a meal plan', `#/diet/${c.user.id}`, 'eat');
   if (f.H && !f.H.open.length) add(1, 'Needs habits', base + '/habits/edit', 'list');

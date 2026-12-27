@@ -1,12 +1,12 @@
 // The demo: made-up clients and numbers, saved only in this browser.
-import { handle, PHOTOS } from './core.js';
+import { clipLanded, handle, PHOTOS } from './core.js';
 import { addDays, clone, monday, today, toDate, weekOf } from './util.js';
 import { dietSummary } from './food.js';
 import { summary } from './pack.js';
 import { cuttingDiet, cuttingProgram } from './sample.js';
 import { norm, parseSets, phaseFor } from './training.js';
 
-const KEY = 'oba:demo8';
+const KEY = 'oba:demo9';
 let mem = null;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* keep going in memory */ } };
 function data() {
@@ -27,8 +27,8 @@ const store = {
   users: async () => clone(data().users),
   user: async id => clone(data().users.find(u => u.id === id) || null),
   async saveUser(u) { Object.assign(data().users.find(x => x.id === u.id), u); persist(); },
-  async removeUser(id) { const d = data(); d.users = d.users.filter(u => u.id !== id); delete d.docs[id]; persist(); },
-  docs: async (o, from = '') => clone((data().docs[o] || []).filter(d => d.kind !== 'photo' && (!['log', 'day'].includes(d.kind) || d.id >= from))),
+  async removeUser(id) { const d = data(); d.users = d.users.filter(u => u.id !== id); delete d.docs[id]; d.clips = d.clips.filter(c => c.owner !== id); persist(); },
+  docs: async (o, from = '') => clone((data().docs[o] || []).filter(d => !['photo', 'clip-thumb'].includes(d.kind) && (!['log', 'day'].includes(d.kind) || d.id >= from))),
   doc: async (o, k, i) => clone((data().docs[o] || []).find(d => d.kind === k && d.id === i) || null),
   templates: async o => (data().docs[o] || []).filter(d => d.kind === 'template').map(d => ({ kind: d.kind, id: d.id, data: clone(summary(d.data)) })),
   diets: async o => (data().docs[o] || []).filter(d => d.kind === 'dietplan').map(d => ({ kind: d.kind, id: d.id, data: clone(dietSummary(d.data)) })),
@@ -40,7 +40,27 @@ const store = {
     persist();
   },
   async del(o, kind, id) { data().docs[o] = (data().docs[o] || []).filter(d => !(d.kind === kind && d.id === id)); persist(); },
+  clip: async id => clone(data().clips.find(c => c.id === id) || null),
+  clips: async o => clone(data().clips.filter(c => c.owner === o)),
+  clipSpace: async () => data().clips.reduce((n, c) => n + c.size, 0),
+  oldClips: async (cut, stale) => clone(data().clips.filter(c => c.added < cut || (!c.ready && c.added < stale))),
+  async addClip(c, limit) {
+    if (await store.clipSpace() + c.size > limit.total || (await store.clips(c.owner)).length >= limit.each) return null;
+    const id = 'c' + Date.now().toString(36);
+    data().clips.push({ ...c, id, added: Date.now(), ready: false }); persist();
+    return id;
+  },
+  async removeVideo(id) { data().clips = data().clips.filter(c => c.id !== id); delete films[id]; persist(); },
 };
+/* Clips sent in the demo stay in this tab. After a refresh, the drawn example plays instead. */
+const films = {};
+export const demoClip = id => films[id] || '/app/img/demo-squat.mp4';
+export async function demoVideo(id, blob, progress) {
+  for (let i = 1; i <= 5; i++) { await new Promise(r => setTimeout(r, 120)); progress(i / 5); }
+  const c = data().clips.find(x => x.id === id);
+  films[id] = URL.createObjectURL(blob); c.ready = true; persist();
+  await clipLanded(store, c);
+}
 
 export async function demoCall(method, path, body) {
   const me = await store.user(demoUser.id) || await store.user('coach');
@@ -194,5 +214,11 @@ function seed() {
     about: { age: 34, height: '186 cm', city: 'Sydney', job: 'Runs a building company', days: '4 a week', gym: 'Full gym', injuries: 'None' }, notes: ['Good first week on the habits.', 'Long days on site, still got the walks in.', '', 'Sleeping better since the phone went away.'], replies: ['Love it. Keep the walks after dinner.', 'That’s the hard week done. Nice work.'],
     habits: [daily('protein', 'Protein at every meal', 'A palm-sized serve at breakfast, lunch and dinner.', 0.78), daily('water', 'Drink 2.5 L of water', 'Keep a bottle in the ute.', 0, { auto: 'water', n: 2.5 }), daily('steps', 'Walk 8,000 steps', 'A walk after dinner usually gets you there.', 0.72), daily('phone', 'Phone down 2 hours before bed', 'Charge it in another room so you’re not tempted.', 0.6, { days: [0, 1, 2, 3, 6] }, addDays(start, -7))] });
   person('nina', { seed: 3, goal: 'First proper program', plan: 'performance', cur: 'USD', founding: true, start: t, train: true, eats: true, from: 68, fresh: true });
-  return { as: 'john', users, docs };
+  const clips = [['clipsquat1', 9, 'Knees feel like they cave in on the last few.', 'Good depth and a strong brace.\n0:03 Your chest drops as you come out of the bottom. Drive your back into the bar first.\n0:05 Much better on this one. Keep that.'], ['clipsquat2', 1, 'Tried to keep my chest up like you said. Better?', '']].map(([id, back, note, text]) => {
+    const date = addDays(t, -back), at = toDate(date).getTime(), about = { exercise: 'Back Squat', note, secs: 8, date, at };
+    docs.leo.push({ kind: 'clip', id, data: about }, { kind: 'clip-thumb', id, data: { image: '/app/img/demo-squat.webp' } });
+    if (text) docs.leo.push({ kind: 'reply', id: 'clip:' + id, data: { text, date } });
+    return { id, owner: 'leo', size: 19e6, type: 'video/mp4', data: about, thumb: '', added: at, ready: true };
+  });
+  return { as: 'john', users, docs, clips };
 }

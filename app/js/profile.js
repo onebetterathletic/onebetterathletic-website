@@ -6,6 +6,7 @@ import { cost, eaten, planFor, recipeGaps, shoppingList } from './food.js';
 import { guide } from './guide.js';
 import { cookFor } from './prep.js';
 import { habitsTab } from './habitplan.js';
+import { formTab } from './review.js';
 import { SCALE, daysText, loadPhotos, logBody, membershipFacts, myDays, photosNeeded, quote, silhouette } from './client.js';
 import { weekTable } from './library.js';
 import { blocks, clampWeek, completion, currentProgram, doneLogs, exerciseHistory, exercisesOf, lastWeek, logDate, newBests, norm, pastPrograms, phaseFor, programGrid, setAmount, setsDone, strengthGain, trainDays, upNext, volume, weekNumber, weeksText } from './training.js';
@@ -16,16 +17,16 @@ import { avatar, checkinCard, doc, docs, facts, find, flags, kg, loadHistory, pc
 import { watchButton } from './video.js';
 import { weightPanel, weights } from './weight.js';
 
-const TABS = [['overview', 'Overview'], ['program', 'Program', 'train'], ['strength', 'Strength', 'train'], ['workouts', 'Workouts', 'train'], ['food', 'Food', 'eat'], ['habits', 'Habits', 'habits'], ['body', 'Body'], ['checkins', 'Check-ins'], ['membership', 'Membership']];
+const TABS = [['overview', 'Overview'], ['program', 'Program', 'train'], ['strength', 'Strength', 'train'], ['workouts', 'Workouts', 'train'], ['form', 'Form videos', 'form'], ['food', 'Food', 'eat'], ['habits', 'Habits', 'habits'], ['body', 'Body'], ['checkins', 'Check-ins'], ['membership', 'Membership']];
 export function profile(id, tab = 'overview', extra = '') {
   const c = find(id);
   if (!c) return html`<header class="head"><a class="back" href="#/clients">${icon('left')} Clients</a><h1>Not found</h1></header>`;
   loadHistory(c);
-  const f = facts(c), logged = docs(c, 'log').length, tabs = TABS.filter(([, , need]) => !need || f.p?.can[need] || !doc(c, 'membership') || { train: logged || doc(c, 'program'), eat: doc(c, 'diet'), habits: doc(c, 'habits') }[need]), cur = tabs.some(t => t[0] === tab) ? tab : 'overview';
+  const f = facts(c), logged = docs(c, 'log').length, tabs = TABS.filter(([, , need]) => !need || f.p?.can[need] || !doc(c, 'membership') || { train: logged || doc(c, 'program'), eat: doc(c, 'diet'), habits: doc(c, 'habits'), form: docs(c, 'clip').length }[need]), cur = tabs.some(t => t[0] === tab) ? tab : 'overview';
   const m = doc(c, 'membership'), sub = [f.p?.name, m && `since ${nice(m.start, { month: 'long', year: 'numeric' })}`, `last active ${ago(f.active).toLowerCase()}`].filter(Boolean).join(', ');
   setDiet(() => doc(c, 'diet'));
   return html`<header class="head who-head"><a class="back" href="#/clients">${icon('left')} Clients</a><div class="who-line">${avatar(c)}<div><h1>${c.user.name}</h1><p>${sub}</p></div>${statusPill(c)}</div>${doc(c, 'profile')?.goal ? html`<p class="goal"><b>Goal</b> ${doc(c, 'profile').goal}</p>` : ''}</header>
-    <div class="page page--wide"><nav class="ctabs" aria-label="${c.user.name}">${tabs.map(([k, l]) => html`<a href="#/client/${id}/${k}" ${k === cur ? 'aria-current=page' : ''}>${l}</a>`)}</nav>${{ overview, program, strength, workouts, food, habits: habitsTab, body, checkins, membership }[cur](c, f, extra)}</div>`;
+    <div class="page page--wide"><nav class="ctabs" aria-label="${c.user.name}">${tabs.map(([k, l]) => html`<a href="#/client/${id}/${k}" ${k === cur ? 'aria-current=page' : ''}>${l}</a>`)}</nav>${{ overview, program, strength, workouts, form: formTab, food, habits: habitsTab, body, checkins, membership }[cur](c, f, extra)}</div>`;
 }
 const tile = (label, value, note = '', extra = '') => html`<div class="tile"><dt>${label}</dt><dd>${value}</dd>${extra}${note ? html`<small>${note}</small>` : ''}</div>`;
 const th = (...names) => html`<thead><tr>${names.map(n => html`<th scope="col">${n}</th>`)}</tr></thead>`;
@@ -62,6 +63,7 @@ function feed(c) {
   const best = newBests(docs(c, 'log')), id = c.user.id, items = [
     ...doneLogs(docs(c, 'log')).map(l => { const s = setsDone(l.data), v = volume(l.data), b = best.get(l.id) || []; return { at: logDate(l), icn: 'train', text: l.data.name, sub: [`${s.done} of ${s.total} sets`, v && `${thousands(v)} kg lifted`, `${l.data.minutes} min`].filter(Boolean).join(', '), more: html`${b.length ? html`<em class="best">${icon('up')} New best: ${b.join(', ')}</em>` : ''}${l.data.note ? html`<q>${l.data.note}</q>` : ''}`, log: l.id }; }),
     ...docs(c, 'checkin').map(x => ({ at: x.data.date || x.id, icn: 'note', text: 'Weekly check-in', sub: x.data.weight ? `${x.data.weight.toFixed(1)} kg` : '', more: x.data.note ? html`<q>${x.data.note}</q>` : '', href: `#/client/${id}/checkins` })),
+    ...docs(c, 'clip').map(x => ({ at: x.data.date, icn: 'film', text: `Sent a video of ${x.data.exercise}`, more: x.data.note ? html`<q>${x.data.note}</q>` : '', href: `#/client/${id}/form/${x.id}` })),
     ...docs(c, 'photo-added').map(x => ({ at: x.data.date, icn: 'you', text: `Added their ${x.id} photo`, href: `#/client/${id}/body` })),
     ...pastPrograms(c.docs).map((p, i) => ({ at: p.ended, icn: 'check', text: `Finished ${p.name}`, sub: `${pct(completion(p, docs(c, 'log')).share)} of sessions done`, href: `#/client/${id}/program/${i}` })),
   ].filter(x => x.at && x.at <= today()).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 12);
