@@ -332,7 +332,7 @@ section[id] { scroll-margin-top: 90px; }
 .currency { display: inline-flex; border: 1px solid var(--line-dark); border-radius: 999px; padding: 4px; gap: 4px; margin-bottom: 28px; }
 .currency button {
   font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: 0.08em;
-  background: transparent; color: var(--muted-dark); border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer;
+  background: transparent; color: var(--muted-dark); border: 0; border-radius: 999px; padding: 8px clamp(10px, 3.4vw, 16px); cursor: pointer;
 }
 .currency button[aria-pressed="true"] { background: var(--gold); color: var(--navy); }
 .plans { display: grid; gap: 16px; }
@@ -743,14 +743,15 @@ section[id] { scroll-margin-top: 90px; }
           <button type="button" id="cur-eur" data-cur="eur" aria-pressed="false">EUR</button>
           <button type="button" id="cur-aud" data-cur="aud" aria-pressed="true">AUD</button>
           <button type="button" id="cur-usd" data-cur="usd" aria-pressed="false">USD</button>
+          <button type="button" id="cur-gbp" data-cur="gbp" aria-pressed="false">GBP</button>
         </div>
       </div>
       <div class="opts" id="compare">
         <article class="opt">
           <div class="opt-top"><h3>Training Only</h3></div>
           <p class="opt-desc">An athlete-based training program, built around your schedule.</p>
-          <p class="opt-price"><span class="big" data-aud="A$159" data-usd="US$109" data-eur="€99"><span class="cur">A$</span>159</span><span class="unit">/month</span></p>
-          <p class="opt-week">That's about <span data-aud="A$37" data-usd="US$25" data-eur="€23">A$37</span> a week</p>
+          <p class="opt-price"><span class="big" data-aud="A$159" data-usd="US$109" data-eur="€99" data-gbp="£79"><span class="cur">A$</span>159</span><span class="unit">/month</span></p>
+          <p class="opt-week">That's about <span data-aud="A$37" data-usd="US$25" data-eur="€23" data-gbp="£18">A$37</span> a week</p>
           <a class="btn-pill" href="https://buy.stripe.com/eVq9AS53b4ENdrrdGO0Ny09">Apply now <span aria-hidden="true">→</span></a>
           <ul class="has">
             <li><span><b>Training program</b><small>12 weeks of strength, conditioning and power, in three 4-week blocks built around your schedule</small></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></li>
@@ -766,8 +767,8 @@ section[id] { scroll-margin-top: 90px; }
         <article class="opt opt--lead">
           <div class="opt-top"><h3>Athlete Performance</h3><span class="badge">Recommended</span></div>
           <p class="opt-desc">For people who play. Peak when it counts.</p>
-          <p class="opt-price"><span class="big" data-aud="A$259" data-usd="US$169" data-eur="€159"><span class="cur">A$</span>259</span><span class="unit">/month</span></p>
-          <p class="opt-week">That's about <span data-aud="A$60" data-usd="US$39" data-eur="€37">A$60</span> a week</p>
+          <p class="opt-price"><span class="big" data-aud="A$259" data-usd="US$169" data-eur="€159" data-gbp="£129"><span class="cur">A$</span>259</span><span class="unit">/month</span></p>
+          <p class="opt-week">That's about <span data-aud="A$60" data-usd="US$39" data-eur="€37" data-gbp="£30">A$60</span> a week</p>
           <a class="btn-pill btn-pill--lead" href="https://buy.stripe.com/28E7sK3Z71sBevvcCK0Ny0a">Apply now <span aria-hidden="true">→</span></a>
           <ul class="has">
             <li><span><b>Training program</b><small>Strength, conditioning and power, planned around your season: off, pre and in-season</small></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></li>
@@ -783,8 +784,8 @@ section[id] { scroll-margin-top: 90px; }
         <article class="opt">
           <div class="opt-top"><h3>Nutrition Only</h3></div>
           <p class="opt-desc">An athlete-based diet plan that fuels your training.</p>
-          <p class="opt-price"><span class="big" data-aud="A$159" data-usd="US$109" data-eur="€99"><span class="cur">A$</span>159</span><span class="unit">/month</span></p>
-          <p class="opt-week">That's about <span data-aud="A$37" data-usd="US$25" data-eur="€23">A$37</span> a week</p>
+          <p class="opt-price"><span class="big" data-aud="A$159" data-usd="US$109" data-eur="€99" data-gbp="£79"><span class="cur">A$</span>159</span><span class="unit">/month</span></p>
+          <p class="opt-week">That's about <span data-aud="A$37" data-usd="US$25" data-eur="€23" data-gbp="£18">A$37</span> a week</p>
           <a class="btn-pill" href="https://buy.stripe.com/fZu7sKgLTdbjaff32a0Ny0b">Apply now <span aria-hidden="true">→</span></a>
           <ul class="has">
             <li class="off"><b>Training program</b><i aria-hidden="true"></i><span class="sr-only">Not included</span></li>
@@ -997,18 +998,44 @@ section[id] { scroll-margin-top: 90px; }
   function setCurrency(cur) {
     buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.cur === cur)); });
     amounts.forEach(function (el) { var v = el.dataset[cur] || ''; if (el.classList.contains('big')) { var m = v.match(/^([^0-9]+)(.*)$/); el.innerHTML = m ? '<span class="cur">' + m[1] + '</span>' + m[2] : v; } else el.textContent = v; });
-    try { localStorage.setItem('oba-currency', cur); } catch (e) {}
   }
   buttons.forEach(function (b) { b.addEventListener('click', function () { setCurrency(b.dataset.cur); }); });
-  var saved = null;
-  try { saved = localStorage.getItem('oba-currency'); } catch (e) {}
-  if (!saved) {
+  // Prices follow the visitor's location (their VPN's, if they use one): Australia
+  // sees AUD, euro countries EUR, the UK GBP, everyone else USD. A tapped button
+  // wins for the rest of the visit.
+  var EUR = ' AT BE BG HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES AD MC SM VA ME XK AX GF GP MQ YT RE PM BL MF ';
+  var GBP = ' GB IM JE GG ';
+  var AUD = ' AU CX CC NF NR KI TV ';
+  function fromCountry(c) {
+    c = ' ' + String(c || '').toUpperCase() + ' ';
+    if (AUD.indexOf(c) >= 0) return 'aud';
+    if (EUR.indexOf(c) >= 0) return 'eur';
+    if (GBP.indexOf(c) >= 0) return 'gbp';
+    return 'usd';
+  }
+  function fromTimeZone() {
     var tz = '';
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
-    if (tz.indexOf('America/') === 0) saved = 'usd';
-    else if (tz.indexOf('Europe/') === 0) saved = 'eur';
+    if (tz.indexOf('Australia/') === 0) return 'aud';
+    if (/^Europe\/(London|Jersey|Guernsey|Isle_of_Man)$/.test(tz)) return 'gbp';
+    if (tz.indexOf('Europe/') === 0) return 'eur';
+    return 'usd';
   }
-  if (saved) setCurrency(saved);
+  var picked = false;
+  buttons.forEach(function (b) { b.addEventListener('click', function () {
+    picked = true;
+    try { sessionStorage.setItem('oba-currency', b.dataset.cur); } catch (e) {}
+  }); });
+  try { localStorage.removeItem('oba-currency'); } catch (e) {}
+  var chosen = null;
+  try { chosen = sessionStorage.getItem('oba-currency'); } catch (e) {}
+  if (chosen) { setCurrency(chosen); return; }
+  setCurrency(fromTimeZone());
+  if (!window.fetch) return;
+  fetch('/geo', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) { if (d && d.country && !picked) setCurrency(fromCountry(d.country)); })
+    .catch(function () {});
 })();
 </script>
 </body>
