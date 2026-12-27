@@ -185,6 +185,31 @@ section[id] { scroll-margin-top: 90px; }
 .gets-list h3 { font-size: 23px; }
 .gets-list p { color: var(--ink-soft); }
 
+/* An iPhone drawn in CSS around each screenshot (390 x 844 points) */
+.phone { --w: 250px; width: var(--w); flex: none; margin: 0; }
+.phone-body { padding: calc(var(--w) * 0.032); border-radius: calc(var(--w) * 0.17); background: #07090e; box-shadow: inset 0 0 0 1px #3a4357, inset 0 0 0 calc(var(--w) * 0.009) #1c2230, 0 30px 60px -24px rgba(0, 0, 0, 0.55); }
+.screen { position: relative; aspect-ratio: 390 / 844; border-radius: calc(var(--w) * 0.14); overflow: hidden; display: grid; grid-template-rows: 47fr 763fr 34fr; background: var(--bot, #fff); }
+.screen::before { content: ""; position: absolute; z-index: 2; top: 1.3%; left: 50%; width: 31%; height: 4.4%; transform: translateX(-50%); border-radius: 999px; background: #000; }
+.screen img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sbar { background: var(--top, #fff); color: #111827; display: flex; align-items: center; justify-content: space-between; padding: 0 7.5% 0 10%; font: 600 calc(var(--w) * 0.044) / 1 -apple-system, "SF Pro Text", "Helvetica Neue", var(--body); letter-spacing: 0.01em; }
+.sbar svg { width: calc(var(--w) * 0.17); height: calc(var(--w) * 0.031); fill: currentColor; }
+.hbar { background: var(--bot, #fff); position: relative; }
+.hbar::after { content: ""; position: absolute; left: 50%; top: 52%; width: 35%; height: calc(var(--w) * 0.013); transform: translate(-50%, -50%); border-radius: 999px; background: #111827; }
+.phone[data-dark] .sbar, .phone[data-dark-top] .sbar { color: #fff; }
+.phone[data-dark] .hbar::after { background: #fff; }
+.phone figcaption { margin-top: 14px; text-align: center; font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+.band--dark .phone figcaption { color: var(--muted-dark); }
+
+/* Inside the app: a row of phones you can swipe */
+.inside h2 { font-size: clamp(36px, 10vw, 64px); font-weight: 900; font-stretch: 72%; font-style: italic; line-height: 0.95; }
+.inside h2 em { color: var(--gold-ink); }
+.inside .section-head { margin-bottom: 28px; }
+.inside .section-head p { font-size: 18px; }
+.strip { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin-inline: calc(-1 * max(20px, env(safe-area-inset-left, 0px))); padding: 6px max(20px, env(safe-area-inset-left, 0px)) 40px; }
+.strip::-webkit-scrollbar { display: none; }
+.strip .phone { --w: min(66vw, 270px); scroll-snap-align: center; }
+.inside-note { margin-top: 4px; font-size: 15px; color: var(--ink-soft); }
+
 /* Compare */
 .cmp { background: var(--navy); color: var(--cream); border-radius: 24px; padding: 40px 16px 20px; margin-top: 32px; }
 .cmp--band { border-radius: 0; margin-top: 0; padding: 72px 0; }
@@ -274,6 +299,10 @@ section[id] { scroll-margin-top: 90px; }
   .nav-pill .logo img { height: 46px; }
   .gets { grid-template-columns: 5fr 7fr; gap: 56px; align-items: start; }
   .gets-photo { position: sticky; top: 104px; aspect-ratio: 9 / 12; }
+  .inside .section-head { justify-items: center; text-align: center; margin: 0 auto 48px; }
+  .strip { overflow: visible; margin: 0; padding: 0; justify-content: center; gap: 32px; }
+  .strip .phone { --w: min(260px, 25vw); }
+  .inside-note { margin-top: 32px; text-align: center; }
 }
 </style>
 <style>.foot-icons{list-style:none;margin:16px 0 0;padding:0;display:flex;gap:10px}.foot-icons a{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.22);color:#F5F3EE;display:grid;place-items:center;transition:background-color .15s ease,color .15s ease}.foot-icons a:hover{background:#C9A227;border-color:#C9A227;color:#111827}.foot-icons svg{width:16px;height:16px}</style>
@@ -289,6 +318,9 @@ section[id] { scroll-margin-top: 90px; }
 </header>
 
 <main id="top">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="sbi" viewBox="0 0 66 12"><rect x="0" y="7.5" width="3" height="4" rx="1"/><rect x="4.6" y="5.5" width="3" height="6" rx="1"/><rect x="9.2" y="3" width="3" height="8.5" rx="1"/><rect x="13.8" y="0.5" width="3" height="11" rx="1"/><path d="M28.5 11.5l-2.3-2.7a3.6 3.6 0 0 1 4.6 0z"/><path d="M24.4 6.9a6.4 6.4 0 0 1 8.2 0l-1.3 1.5a4.4 4.4 0 0 0-5.6 0z"/><path d="M22 4.1a10 10 0 0 1 13 0l-1.3 1.5a8 8 0 0 0-10.4 0z"/><rect x="40.5" y="0.75" width="22" height="10.5" rx="3.2" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.1"/><rect x="42.4" y="2.6" width="18.2" height="6.8" rx="1.7"/><path d="M64 4.3c.9.2 1.5.9 1.5 1.7s-.6 1.5-1.5 1.7z" opacity=".45"/></symbol>
+</svg>
 
   <section class="hero">
     <div class="hero-bg" aria-hidden="true"><img src="assets/photo-1on1-hero.jpg" srcset="assets/photo-1on1-hero-1000.jpg 1000w, assets/photo-1on1-hero.jpg 2000w" sizes="(max-width: 719px) 150vw, 100vw" alt="" fetchpriority="high"></div>
@@ -315,10 +347,26 @@ section[id] { scroll-margin-top: 90px; }
           <li><h3>Form reviews on video</h3><p>Film your lifts and send them to me. I watch them and tell you what to fix.</p></li>
           <li><h3>A video call with me every week</h3><p>Thirty minutes to go through your week, your progress and what comes next.</p></li>
           <li><h3>WhatsApp, answered the same day</h3><p>Message me directly whenever something comes up.</p></li>
-          <li><h3>Your food planned</h3><p>Calorie and macro targets, a meal plan, recipes and a weekly shopping list.</p></li>
-          <li><h3>Your own app</h3><p>Your training, food and progress in one place on your phone, with a demo video for every exercise.</p></li>
+          <li><h3>A daily habit tracker</h3><p>We pick three or four habits together, like protein at every meal or dinner before 8pm. You tick them off each day and I see how consistent you are.</p></li>
+          <li><h3>Your food planned</h3><p>Calorie and macro targets, a meal plan with full recipes, a meal prep guide that adds up what to cook, and a weekly shopping list.</p></li>
+          <li><h3>Your own app</h3><p>Open it and today’s session and meals are right there, with a demo video for every exercise. Your lifts, weight trend and check-ins are in there too.</p></li>
         </ul>
       </div>
+    </div>
+  </section>
+
+  <section class="band band--paper inside" id="inside">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Inside <em>your app</em></h2>
+        <p>Your habits sit under today’s meals, so ticking them off takes a few seconds. On cook days, it tells you how much of everything to make.</p>
+      </div>
+      <div class="strip">
+        <figure class="phone" style="--top:#f5f3ee;--bot:#ffffff"><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-habits.webp" alt="The home page with four daily habits: protein at every meal, water, 8,000 steps and phone away before bed, two of them ticked off" width="780" height="1526" loading="lazy"><div class="hbar"></div></div></div><figcaption>Tick off your habits</figcaption></figure>
+        <figure class="phone" style="--top:#f5f3ee;--bot:#ffffff"><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-consistency.webp" alt="The habits page: 79% of habits done in the last four weeks, a line showing it over time and a month grid for each habit" width="780" height="1526" loading="lazy"><div class="hbar"></div></div></div><figcaption>See how consistent you are</figcaption></figure>
+        <figure class="phone" style="--top:#111827;--bot:#ffffff" data-dark-top><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-mealprep.webp" alt="The meal prep page: four meals to cook today in about 1 hour 10 minutes, with how much chicken and rice to make" width="780" height="1526" loading="lazy"><div class="hbar"></div></div></div><figcaption>Cook the right amount</figcaption></figure>
+      </div>
+      <p class="inside-note">These screens are from a demo with a made-up client.</p>
     </div>
   </section>
 
@@ -331,6 +379,7 @@ section[id] { scroll-margin-top: 90px; }
         <div class="cmp-group" role="row"><span role="rowheader">Only with <span class="nb">1-on-1</span></span></div>
         <div class="cmp-row" role="row"><span class="cmp-what" role="rowheader">A <span class="nb">30-minute</span> video call every week</span><span class="cmp-val" role="cell"><small aria-hidden="true">Training</small><span class="no" aria-hidden="true"></span><span class="sr-only">Not included</span></span><span class="cmp-val" role="cell"><small aria-hidden="true">Nutrition</small><span class="no" aria-hidden="true"></span><span class="sr-only">Not included</span></span><span class="cmp-val" role="cell"><small aria-hidden="true">Athlete</small><span class="no" aria-hidden="true"></span><span class="sr-only">Not included</span></span><span class="pick" role="cell"><svg class="tk" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></span></div>
         <div class="cmp-row" role="row"><span class="cmp-what" role="rowheader">Form reviews on video</span><span class="cmp-val" role="cell"><small aria-hidden="true">Training</small><span class="no" aria-hidden="true"></span><span class="sr-only">Not included</span></span><span class="cmp-val" role="cell"><small aria-hidden="true">Nutrition</small><span class="no" aria-hidden="true"></span><span class="sr-only">Not included</span></span><span class="cmp-val" role="cell"><small aria-hidden="true">Athlete</small><span class="no" aria-hidden="true"></span><span class="sr-only">Not included</span></span><span class="pick" role="cell"><svg class="tk" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></span></div>
+        <div class="cmp-row" role="row"><span class="cmp-what" role="rowheader">A daily habit tracker</span><span class="cmp-val" role="cell"><small aria-hidden="true">Training</small><span class="no" aria-hidden="true"></span><span class="sr-only">Not included</span></span><span class="cmp-val" role="cell"><small aria-hidden="true">Nutrition</small><span class="no" aria-hidden="true"></span><span class="sr-only">Not included</span></span><span class="cmp-val" role="cell"><small aria-hidden="true">Athlete</small><span class="no" aria-hidden="true"></span><span class="sr-only">Not included</span></span><span class="pick" role="cell"><svg class="tk" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></span></div>
         <div class="cmp-row" role="row"><span class="cmp-what" role="rowheader">WhatsApp with me</span><span class="cmp-val" role="cell"><small aria-hidden="true">Training</small><span class="no" aria-hidden="true"></span><span class="sr-only">Not included</span></span><span class="cmp-val" role="cell"><small aria-hidden="true">Nutrition</small><span class="no" aria-hidden="true"></span><span class="sr-only">Not included</span></span><span class="cmp-val" role="cell"><small aria-hidden="true">Athlete</small><span class="no" aria-hidden="true"></span><span class="sr-only">Not included</span></span><span class="pick" role="cell"><svg class="tk" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10.5l3.5 3.5L13 6.5M8 13l1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Included</span></span></div>
         <div class="cmp-group" role="row"><span role="rowheader">How closely I work with you</span></div>
         <div class="cmp-row" role="row"><span class="cmp-what" role="rowheader">Changes to your plan</span><span class="cmp-val" role="cell"><small aria-hidden="true">Training</small>Month to month</span><span class="cmp-val" role="cell"><small aria-hidden="true">Nutrition</small>Month to month</span><span class="cmp-val" role="cell"><small aria-hidden="true">Athlete</small>Month to month</span><span class="pick" role="cell">Any time you need</span></div>
