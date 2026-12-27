@@ -73,6 +73,8 @@ const P = {
   fruit: '<path d="M12 8c-2-2-7-1.500-7 4 0 4.500 3 8.500 5 8.500 1 0 1.200-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8.500 0-5.500-5-6-7-4zM12 8c0-2 1-4 3-4.500"/>',
   stretch: '<circle cx="12" cy="4.500" r="2"/><path d="M12 9v6M12 9.500 5.500 6M12 9.500 18.500 6M12 15l-4 5.500M12 15l4 5.500"/>',
   glass: '<path d="M7 3h10l-1 7a4 4 0 0 1-8 0zM12 14v6M8.500 20.500h7"/>',
+  box: '<path d="M5 9h14l-1.200 11H6.200zM3.500 5.500h17V9h-17zM10 12.500h4"/>',
+  snow: '<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
 };
 export const icon = (name, cls = '') => new Safe(`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`);

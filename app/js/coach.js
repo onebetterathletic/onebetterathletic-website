@@ -3,9 +3,10 @@
 import { S, call, coachSave, load, saveShared } from './api.js';
 import { addNotes, addSpot, blockWith, canMove, joined, markBlocks, place, replaceWeeks, setTiming, takeOut, twinAt, twinDay, weeksOf, withoutDays } from './blocks.js';
 import { FEATURES, PLANS, planWith } from './core.js';
-import { cost, recipeGaps, shoppingList } from './food.js';
+import { cost, lines, recipeGaps, shoppingList } from './food.js';
 import { quote } from './client.js';
-import { clientSheet, dietPicks, dietShelves, dropSaved, getWhole, GROUPS, hasWhole, LEVELS, programShelves, programTitle, saveDietPlan, saveTemplate, shape, showOnly, wholeDiet, wholeProgram, withoutShelf } from './library.js';
+import { clientSheet, dietPicks, dropSaved, getWhole, GROUPS, hasWhole, LEVELS, programShelves, programTitle, saveDietPlan, saveTemplate, shape, showOnly, wholeDiet, wholeProgram, withoutShelf } from './library.js';
+import { dietCards, dietPage, dropMealAlone, mealsPage, pickMeal, savedMeal, saveMealAlone } from './diets.js';
 import { photoOf, PHOTOS, photoUrl, thumb } from './mealpics.js';
 import { summary } from './pack.js';
 import { cellsFromHtml, parseDiet, parseProgram, toText } from './parse.js';
@@ -27,6 +28,7 @@ export const coachSide = ([page, id]) => html`<div class="side"><p>Clients</p>${
 export function coachScreen([page, a, b, d]) {
   if (page === 'client') return profile(a, b, d);
   if (page === 'inbox') return inbox();
+  if (page === 'programs' && a === 'diet' && b) return dietPage(b, d);
   if (page === 'programs') return programs(a);
   if (page === 'videos') return videos();
   if (page === 'settings') return settings();
@@ -106,10 +108,12 @@ function openDraft(kind, id) {
 /** True when every week is written out on its own, like his long programs. */
 const weekly = P => P.phases.length > 1 && P.phases.every(x => x.from === x.to);
 const starters = () => STARTER_PROGRAMS.map(t => ({ id: t.id, p: t.make() })).filter(t => !S.templates.some(x => x.data.name === t.p.name));
-function programs(tab) {
-  const diet = tab === 'diet';
-  return html`${head('Programs', diet ? 'Your base diet plans' : 'Your programs, in 4-week blocks', '', html`<button class="btn btn--small" data-do="${diet ? 'newDietPlan' : 'newTemplate'}">${icon('plus')} New</button>`)}<div class="page page--wide"><nav class="ctabs" aria-label="Programs">${[['', 'Training'], ['/diet', 'Diet']].map(([k, l]) => html`<a href="#/programs${k}" ${(k === '/diet') === diet ? 'aria-current=page' : ''}>${l}</a>`)}</nav>
-    ${diet ? dietShelves() : S.templates.length ? programShelves() : html`${empty('No saved programs', 'Paste one from Google Sheets, or save a client’s program from its edit screen.')}${starters().length ? html`<section><div class="sec-head"><h2>From your Google Sheets</h2></div><ul class="card list">${starters().map(t => html`<li><button class="linkrow" data-do="addStarter" data-id="${t.id}"><span><b>${t.p.name}</b><span>${shape(summary(t.p))}. Tap to save it here, then edit it how you like</span></span>${icon('plus', 'go')}</button></li>`)}</ul></section>` : ''}`}</div>`;
+const SHELF_TABS = [['', 'Training', 'Your programs, in 4-week blocks', 'newTemplate'], ['diet', 'Diets', 'Your base diet plans. Open one to go through it, then give it to a client.', 'newDietPlan'], ['meals', 'Meals', 'Every recipe in one place', 'newSaved']];
+function programs(tab = '') {
+  const [cur, , sub, act] = SHELF_TABS.find(t => t[0] === tab) || SHELF_TABS[0];
+  const training = () => S.templates.length ? programShelves() : html`${empty('No saved programs', 'Paste one from Google Sheets, or save a client’s program from its edit screen.')}${starters().length ? html`<section><div class="sec-head"><h2>From your Google Sheets</h2></div><ul class="card list">${starters().map(t => html`<li><button class="linkrow" data-do="addStarter" data-id="${t.id}"><span><b>${t.p.name}</b><span>${shape(summary(t.p))}. Tap to save it here, then edit it how you like</span></span>${icon('plus', 'go')}</button></li>`)}</ul></section>` : ''}`;
+  return html`${head('Programs', sub, '', html`<button class="btn btn--small" data-do="${act}">${icon('plus')} New</button>`)}<div class="page page--wide"><nav class="ctabs" aria-label="Programs">${SHELF_TABS.map(([k, l]) => html`<a href="#/programs${k && '/' + k}" ${k === cur ? 'aria-current=page' : ''}>${l}</a>`)}</nav>
+    ${cur === 'diet' ? dietCards() : cur === 'meals' ? mealsPage() : training()}</div>`;
 }
 /** Choosing a block to add to a client's program, or to swap in for the one that starts in week `from`. */
 function pickBlock(id, what, from) {
@@ -155,7 +159,7 @@ const pasteForm = action => html`<form data-submit="${action}" class="stack"><te
 /* ---------- Meal plan editor ---------- */
 let food2 = null; // { key, kind, id, diet }: a client's meal plan, or one of his saved ones
 function dietEditor(kind, id) {
-  const c = kind === 'diet' && find(id), key = kind + ':' + id, back = c ? `#/client/${id}/food` : '#/programs/diet';
+  const c = kind === 'diet' && find(id), key = kind + ':' + id, back = c ? `#/client/${id}/food` : S.diets.some(t => t.id === id) ? `#/programs/diet/${id}` : '#/programs/diet';
   if (kind === 'diet' && !c) return clients();
   if (food2?.key !== key && !c && !hasWhole(kind, id) && S.diets.some(t => t.id === id)) {
     if (opening !== key) { opening = key; wholeDiet(id).then(render, e => { toast(e.message); go(back); }).finally(() => { opening = ''; }); }
@@ -170,7 +174,7 @@ function dietEditor(kind, id) {
     <section class="card pad stack"><h3>Start from scratch</h3><button class="btn btn--line" data-do="blankDiet">Build it here</button></section></div>`;
   const t = D.targets, week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   return html`${head(c ? `${firstName(c.user.name)}’s meal plan` : 'Diet plan', '', back)}<div class="page page--ed"><section class="card pad stack"><label>Name<input id="dname" value="${D.name || ''}" data-input="edDietName" data-f="name" maxlength="80" placeholder="Fat loss, 2,300 kcal"></label>${c ? '' : html`<label>Who it suits, only you see this<input id="dabout" value="${D.about || ''}" data-input="edDietName" data-f="about" maxlength="160" placeholder="Men cutting on early starts. No beef mince."></label>`}</section><section class="card pad"><h3>Daily targets</h3><div class="five">${[['kcal', 'Calories'], ['p', 'Protein (g)'], ['c', 'Carbs (g)'], ['f', 'Fat (g)'], ['water', 'Water (L)']].map(([k, l]) => html`<label>${l}<input id="t-${k}" inputmode="decimal" value="${t[k] ?? ''}" data-input="edTarget" data-f="${k}"></label>`)}</div></section>
-    <section><div class="sec-head"><h2>Meals</h2><button class="linkbtn" data-do="editMeal" data-id="">${icon('plus')} Add a meal</button></div>${D.slots.map(s => html`<h3 class="slot">${s}</h3><ul class="card list">${D.meals.filter(m => m.slot === s).map(m => html`<li><button class="linkrow" data-do="editMeal" data-id="${m.id}">${thumb(m)}<span><b>${m.name}</b><span>${m.kcal} kcal · ${m.p} g protein</span>${recipeGaps(m).length ? html`<em class="warn">Check: ${recipeGaps(m).slice(0, 3).join('. ')}</em>` : ''}</span>${icon('edit', 'go')}</button></li>`)}</ul>`)}</section>
+    <section><div class="sec-head"><h2>Meals</h2><span class="row-between"><button class="linkbtn" data-do="fromLibrary">${icon('plus')} From your meals</button><button class="linkbtn" data-do="editMeal" data-id="">${icon('plus')} New meal</button></span></div>${D.slots.map(s => html`<h3 class="slot">${s}</h3><ul class="card list">${D.meals.filter(m => m.slot === s).map(m => html`<li><button class="linkrow" data-do="editMeal" data-id="${m.id}">${thumb(m)}<span><b>${m.name}</b><span>${m.kcal} kcal · ${m.p} g protein</span>${recipeGaps(m).length ? html`<em class="warn">Check: ${recipeGaps(m).slice(0, 3).join('. ')}</em>` : ''}</span>${icon('edit', 'go')}</button></li>`)}</ul>`)}</section>
     ${D.meals.length ? html`<section><div class="sec-head"><h2>The week</h2></div><div class="card scroll"><table class="wk"><thead><tr><th scope="col">Day</th>${D.slots.map(s => html`<th scope="col">${s}</th>`)}<th scope="col">kcal</th><th scope="col">Protein</th></tr></thead><tbody>${week.map(d => { const ms = D.slots.map(s => D.meals.find(m => m.id === D.week[d]?.[s]) || D.meals.find(m => m.slot === s)).filter(Boolean); return html`<tr><th scope="row">${d}</th>${D.slots.map(s => html`<td><select id="wk-${d}-${s}" aria-label="${d} ${s}" data-change="edWeek" data-d="${d}" data-s="${s}"><option value="">First option</option>${D.meals.filter(m => m.slot === s).map(m => html`<option value="${m.id}" ${D.week[d]?.[s] === m.id ? 'selected' : ''}>${m.name}</option>`)}</select></td>`)}<td>${sum(ms.map(m => m.kcal))}</td><td>${sum(ms.map(m => m.p))} g</td></tr>`; })}</tbody></table></div></section>` : ''}
     ${shopEditor(D)}
     <section class="card pad stack"><label>Good to know, one per line<textarea id="dnotes" rows="3" data-input="edDietNotes" placeholder="Expected rate: 0.5–0.75 kg per week">${(D.notes || []).map(([k, v]) => `${k}: ${v}`).join('\n')}</textarea></label><label>Tips, one per line<textarea id="tips" rows="4" data-input="edTips">${(D.tips || []).join('\n')}</textarea></label></section>
@@ -201,6 +205,16 @@ function photoPicker(m) {
   const one = (key, pic, label) => html`<label title="${label}"><input type="radio" name="photo" value="${key}" data-change="mealPhoto" ${(m.photo || '') === key ? 'checked' : ''}>${pic}<span class="sr">${label}</span></label>`;
   return html`<details class="fold mpick"><summary><span id="mp-now">${photoNow(m)}</span>${icon('down', 'go')}</summary><div>${one('', html`<b>Match the name</b>`, 'Match the name')}${one('none', html`<b>No photo</b>`, 'No photo')}${PHOTOS.map(([key, name]) => one(key, html`<img src="${photoUrl(key, true)}" alt="" loading="lazy">`, name))}</div></details>`;
 }
+/** The recipe part of a meal's form, the same for one in a plan and one in his library. */
+const mealFields = (m, when) => html`<label>Name<input name="name" required value="${m.name}" maxlength="80" data-input="mealPhoto"></label>${photoPicker(m)}${when}<div class="four">${[['kcal', 'kcal'], ['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']].map(([k, l]) => html`<label>${l}<input name="${k}" inputmode="decimal" value="${m[k]}"></label>`)}</div><label>When to make it<input name="prep" value="${m.prep || ''}" placeholder="Batch cook 4 serves on Sunday"></label><div class="two"><label>Prep (min)<input name="prepMins" inputmode="numeric" value="${m.prepMins || ''}"></label><label>Cooking (min)<input name="cookMins" inputmode="numeric" value="${m.cookMins || ''}"></label></div><label>Ingredients for one serve, one per line<textarea name="ingredients" rows="8" placeholder="180 g chicken breast">${m.ingredients}</textarea></label><label>Method, one step per line<textarea name="method" rows="9">${m.method}</textarea></label><label>Storing it<input name="keep" value="${m.keep || ''}" placeholder="Keeps 3 days in the fridge and freezes for up to 2 months"><small>Meal prep reads this. Start with “Best eaten fresh” for a meal to make on the day.</small></label><label>Swaps<input name="swap" value="${m.swap || ''}" placeholder="Swap the chicken for prawns"></label>`;
+/** What he typed. The amounts shown beside each step only hold while the ingredients and steps are the ones they were worked out from. */
+function readMeal(f, old) {
+  const e = f.elements, v = { name: e.name.value.trim(), prep: e.prep.value.trim(), ingredients: e.ingredients.value, method: e.method.value, keep: e.keep.value.trim(), swap: e.swap.value.trim(), photo: e.photo.value, prepMins: num(e.prepMins.value) || 0, cookMins: num(e.cookMins.value) || 0 };
+  for (const k of ['kcal', 'p', 'c', 'f']) v[k] = num(e[k].value) || 0;
+  if (old?.uses && (lines(old.ingredients).length !== lines(v.ingredients).length || lines(old.method).length !== lines(v.method).length)) v.uses = null;
+  return v;
+}
+const openSavedForm = (id, m) => sheet(id ? 'Edit meal' : 'New meal', html`<form data-submit="saveSaved" data-id="${id}" class="stack">${mealFields(m, html`<label>Kind<input name="kind" value="${m.kind || ''}" list="kinds" maxlength="40"><datalist id="kinds">${['Breakfast', 'Lower carb', 'Around training', 'Before training', 'Evening and snacks', 'Your own'].map(k => html`<option value="${k}">`)}</datalist></label>`)}<p class="muted small">Plans that already have this meal keep their own copy.</p><button class="btn">Save</button>${id ? html`<button type="button" class="linkbtn danger" data-do="askDropSaved" data-id="${id}">Delete this meal</button>` : ''}</form>`, { wide: true });
 function shopEditor(D) {
   if (!D.meals.length) return '';
   const l = shoppingList(D), all = l.groups.flatMap(g => g.items);
@@ -361,10 +375,27 @@ on({
   edTarget(el) { food2.diet.targets[el.dataset.f] = num(el.value) || 0; },
   edTips(el) { food2.diet.tips = el.value.split('\n').map(s => s.trim()).filter(Boolean); },
   edWeek(el) { const w = food2.diet.week; (w[el.dataset.d] ||= {})[el.dataset.s] = el.value || undefined; render(); },
-  editMeal(el) { const D = food2.diet, m = D.meals.find(x => x.id === el.dataset.id) || { id: '', slot: D.slots[0], name: '', kcal: '', p: '', c: '', f: '', prep: '', ingredients: '', method: '' };
-    sheet(m.id ? 'Edit meal' : 'Add a meal', html`<form data-submit="saveMeal" data-id="${m.id}" class="stack"><label>Name<input name="name" required value="${m.name}" maxlength="80" data-input="mealPhoto"></label>${photoPicker(m)}<label>When<input name="slot" list="slots" required value="${m.slot}"><datalist id="slots">${D.slots.map(s => html`<option value="${s}">`)}</datalist></label><div class="four">${[['kcal', 'kcal'], ['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']].map(([k, l]) => html`<label>${l}<input name="${k}" inputmode="decimal" value="${m[k]}"></label>`)}</div><label>When to make it<input name="prep" value="${m.prep || ''}" placeholder="Batch cook 4 serves on Sunday"></label><div class="two"><label>Prep (min)<input name="prepMins" inputmode="numeric" value="${m.prepMins || ''}"></label><label>Cooking (min)<input name="cookMins" inputmode="numeric" value="${m.cookMins || ''}"></label></div><label>Ingredients for one serve, one per line<textarea name="ingredients" rows="8" placeholder="180 g chicken breast">${m.ingredients}</textarea></label><label>Method, one step per line<textarea name="method" rows="9">${m.method}</textarea></label><label>Storing it<input name="keep" value="${m.keep || ''}" placeholder="Keeps 3 days in the fridge"></label><label>Swaps<input name="swap" value="${m.swap || ''}" placeholder="Swap the chicken for prawns"></label><button class="btn">Done</button>${m.id ? html`<button type="button" class="linkbtn danger" data-do="dropMeal" data-id="${m.id}">Remove this meal</button>` : ''}</form>`, { wide: true }); },
+  editMeal(el) {
+    const D = food2.diet, m = D.meals.find(x => x.id === el.dataset.id) || { id: '', slot: D.slots[0], name: '', kcal: '', p: '', c: '', f: '', prep: '', ingredients: '', method: '' };
+    sheet(m.id ? 'Edit meal' : 'Add a meal', html`<form data-submit="saveMeal" data-id="${m.id}" class="stack">${mealFields(m, html`<label>When<input name="slot" list="slots" required value="${m.slot}"><datalist id="slots">${D.slots.map(s => html`<option value="${s}">`)}</datalist></label>`)}<button class="btn">Done</button>${m.id ? html`<div class="row-between"><button type="button" class="linkbtn" data-do="keepMeal" data-id="${m.id}">Save a copy to your meals</button><button type="button" class="linkbtn danger" data-do="dropMeal" data-id="${m.id}">Remove this meal</button></div>` : ''}</form>`, { wide: true });
+  },
   mealPhoto(el) { const e = el.form.elements; $('#mp-now').innerHTML = String(photoNow({ name: e.name.value, photo: e.photo.value })); },
-  saveMeal(f) { const D = food2.diet, e = f.elements, slot = e.slot.value.trim(), v = { slot, name: e.name.value.trim(), prep: e.prep.value.trim(), ingredients: e.ingredients.value, method: e.method.value, keep: e.keep.value.trim(), swap: e.swap.value.trim(), photo: e.photo.value, prepMins: num(e.prepMins.value) || 0, cookMins: num(e.cookMins.value) || 0 }, gaps = recipeGaps(v); for (const k of ['kcal', 'p', 'c', 'f']) v[k] = num(e[k].value) || 0; if (!D.slots.includes(slot)) D.slots.push(slot); const m = D.meals.find(x => x.id === f.dataset.id); if (m) Object.assign(m, v); else D.meals.push({ id: uid(), ...v }); closeSheet(); render(); if (gaps.length) toast(`Check it: ${gaps[0]}`); },
+  saveMeal(f) {
+    const D = food2.diet, slot = f.elements.slot.value.trim(), m = D.meals.find(x => x.id === f.dataset.id), v = readMeal(f, m), gaps = recipeGaps(v);
+    if (!D.slots.includes(slot)) D.slots.push(slot);
+    if (m) Object.assign(m, v, { slot }); else D.meals.push({ id: uid(), ...v, slot });
+    closeSheet(); render(); if (gaps.length) toast(`Check it: ${gaps[0]}`);
+  },
+  fromLibrary: () => pickMeal(),
+  /* A saved meal goes in under the part of the day he picks. */
+  takeMeal(el) { const m = savedMeal(el.dataset.id); sheet(m.name, html`<p class="muted">Which meal of the day is it for?</p><ul class="card list">${food2.diet.slots.map(s => html`<li><button class="linkrow" data-do="putMeal" data-id="${el.dataset.id}" data-slot="${s}"><span><b>${s}</b></span>${icon('plus', 'go')}</button></li>`)}</ul>`); },
+  putMeal(el) { const D = food2.diet, { kind, ...m } = savedMeal(el.dataset.id); D.meals.push({ ...m, id: D.meals.some(x => x.id === el.dataset.id) ? uid() : el.dataset.id, slot: el.dataset.slot }); closeSheet(); render(); toast(`${m.name} added. Pick its days in the week below.`); },
+  async keepMeal(el) { const { id, slot, ...m } = food2.diet.meals.find(x => x.id === el.dataset.id); await saveMealAlone(uid(), { ...m, kind: 'Your own' }); toast('Saved to your meals'); },
+  newSaved() { openSavedForm('', { name: '', kcal: '', p: '', c: '', f: '', prep: '', ingredients: '', method: '', kind: 'Your own' }); },
+  editSaved(el) { openSavedForm(el.dataset.id, savedMeal(el.dataset.id)); },
+  async saveSaved(f) { const old = f.dataset.id && savedMeal(f.dataset.id), m = { ...old, ...readMeal(f, old), kind: f.elements.kind.value.trim() || 'Your own' }, gaps = recipeGaps(m); delete m.id; await saveMealAlone(f.dataset.id || uid(), m); closeSheet(); render(); toast(gaps.length ? `Saved. Check it: ${gaps[0]}` : 'Saved'); },
+  askDropSaved(el) { confirmSheet('Delete this meal?', 'Plans that already have it keep their copy.', 'Delete', 'dropSavedMeal', { id: el.dataset.id }); },
+  async dropSavedMeal(el) { await dropMealAlone(el.dataset.id); closeSheet(); render(); toast('Deleted'); },
   dropMeal(el) { const D = food2.diet; D.meals = D.meals.filter(m => m.id !== el.dataset.id); for (const d of Object.values(D.week)) for (const s in d) if (d[s] === el.dataset.id) delete d[s]; D.slots = D.slots.filter(s => D.meals.some(m => m.slot === s)); closeSheet(); render(); },
   edDietNotes(el) { food2.diet.notes = el.value.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const at = x.indexOf(':'); return at > 0 ? [x.slice(0, at).trim(), x.slice(at + 1).trim()] : ['Note', x]; }); },
   edShop(el) { const l = readShop(el.value); food2.diet.shopping = l.groups.length ? { note: food2.diet.shopping?.note || '', ...l } : null; render(); },
@@ -379,7 +410,7 @@ on({
   askDropDiet() { confirmSheet('Delete this diet plan?', 'Clients who already have it keep their copy.', 'Delete', 'dropDiet', { id: food2.id }); },
   async dropDiet(el) { await dropSaved('dietplan', el.dataset.id); food2 = null; closeSheet(); go('#/programs/diet'); toast('Deleted'); },
   starterDiet(el) { food2.diet = STARTER_DIETS.find(t => t.id === el.dataset.id).make(); render(); scrollTo(0, 0); },
-  async saveDiet(el) { await busy(el, async () => { if (!food2.diet.meals.length) throw new Error('Add at least one meal first.'); if (food2.kind === 'dietplan') { if (!food2.diet.name?.trim()) throw new Error('Give it a name first.'); await saveDietPlan(food2.id, food2.diet); showOnly(['d:' + food2.id]); food2 = null; go('#/programs/diet'); toast('Saved'); return; } const c = find(food2.id); await coachSave(c, 'diet', 'main', food2.diet); food2 = null; go(`#/client/${c.user.id}/food`); toast(`${firstName(c.user.name)} can see it now`); }); },
+  async saveDiet(el) { await busy(el, async () => { if (!food2.diet.meals.length) throw new Error('Add at least one meal first.'); if (food2.kind === 'dietplan') { if (!food2.diet.name?.trim()) throw new Error('Give it a name first.'); await saveDietPlan(food2.id, food2.diet); const id = food2.id; food2 = null; go(`#/programs/diet/${id}`); toast('Saved'); return; } const c = find(food2.id); await coachSave(c, 'diet', 'main', food2.diet); food2 = null; go(`#/client/${c.user.id}/food`); toast(`${firstName(c.user.name)} can see it now`); }); },
 });
 /** This Monday, or next Monday once the week is nearly over. */
 const thisStart = () => { const m = monday(today()); return today() >= addDays(m, 4) ? addDays(m, 7) : m; };

@@ -75,9 +75,14 @@ function d1Store(db) {
       return results.map(r => ({ kind: 'template', id: r.id, data: JSON.parse(r.data) }));
     },
     async diets(owner) {
-      const { results } = await db.prepare(`SELECT id, json_extract(data, '$.name') AS name, json_extract(data, '$.about') AS about, json_extract(data, '$.targets') AS targets, json_array_length(data, '$.meals') AS meals
+      const { results } = await db.prepare(`SELECT id, json_extract(data, '$.name') AS name, json_extract(data, '$.about') AS about, json_extract(data, '$.targets') AS targets, json_array_length(data, '$.meals') AS meals,
+        json_extract(data, '$.group') AS grp, json_extract(data, '$.style') AS style, json_extract(data, '$.aim') AS aim, json_extract(data, '$.train') AS train, json_extract(data, '$.photos') AS photos
         FROM docs WHERE owner_id = ? AND kind = 'dietplan'`).bind(owner).all();
-      return results.map(r => ({ kind: 'dietplan', id: r.id, data: { name: r.name || '', about: r.about || '', targets: JSON.parse(r.targets || '{}'), meals: r.meals || 0 } }));
+      return results.map(r => ({ kind: 'dietplan', id: r.id, data: { name: r.name || '', about: r.about || '', targets: JSON.parse(r.targets || '{}'), meals: r.meals || 0, group: r.grp || '', style: r.style || '', aim: r.aim || '', train: JSON.parse(r.train || 'null'), photos: JSON.parse(r.photos || '[]') } }));
+    },
+    async meals(owner) {
+      const { results } = await db.prepare("SELECT id, data FROM docs WHERE owner_id = ? AND kind = 'meal'").bind(owner).all();
+      return results.map(r => ({ kind: 'meal', id: r.id, data: JSON.parse(r.data) }));
     },
     async put(owner, kind, id, data) {
       await db.prepare(`INSERT INTO docs (owner_id, kind, id, data, updated) VALUES (?, ?, ?, ?, ?)

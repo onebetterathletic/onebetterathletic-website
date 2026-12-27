@@ -1,12 +1,12 @@
 // Calum's library: his training programs and meal plans, to look at, change and give to clients.
 import { S, call, setLocal } from './api.js';
-import { recipesView, setDiet, shoppingView } from './eat.js';
-import { dietSummary, mealById } from './food.js';
+import { dietPhotos, dietSummary, mealById } from './food.js';
+import { photoUrl } from './mealpics.js';
 import { SHELF, summary } from './pack.js';
 import { sessionTable } from './plan.js';
 import { active, avatar, doc, planOf } from './roster.js';
 import { weeksText } from './training.js';
-import { empty, on, render, seg, sheet } from './ui.js';
+import { empty, on, render, sheet } from './ui.js';
 import { clone, DAYS, html, icon, sum } from './util.js';
 
 export const GROUPS = ['Athletes', 'Men', 'Women', 'Conditioning', 'Injury'], LEVELS = ['Beginner', 'Intermediate', 'Experienced'];
@@ -24,7 +24,7 @@ async function fetchWhole(kind, id) {
 export const wholeProgram = id => fetchWhole('template', id), wholeDiet = id => fetchWhole('dietplan', id);
 export const hasWhole = (kind, id) => whole.has(kind + ':' + id), getWhole = (kind, id) => whole.get(kind + ':' + id);
 export async function saveTemplate(id, P) { await call('PUT', '/doc', { kind: 'template', id, data: P }); whole.set('template:' + id, clone(P)); setLocal(S.templates, 'template', id, summary(P)); }
-export async function saveDietPlan(id, D) { await call('PUT', '/doc', { kind: 'dietplan', id, data: D }); whole.set('dietplan:' + id, clone(D)); setLocal(S.diets, 'dietplan', id, dietSummary(D)); }
+export async function saveDietPlan(id, D) { D.photos = dietPhotos(D); await call('PUT', '/doc', { kind: 'dietplan', id, data: D }); whole.set('dietplan:' + id, clone(D)); setLocal(S.diets, 'dietplan', id, dietSummary(D)); }
 export async function dropSaved(kind, id) { await call('DELETE', `/${kind}/${id}`); whole.delete(kind + ':' + id); const k = kind === 'template' ? 'templates' : 'diets'; S[k] = S[k].filter(t => t.id !== id); }
 export const withoutShelf = P => Object.fromEntries(Object.entries(P).filter(([k]) => !SHELF.includes(k)));
 
@@ -45,7 +45,7 @@ const before = (list, i) => ((list[0].data.part || 1) - 1) * list[0].data.weeks 
 export function programTitle(t) { return t.type ? [t.type, t.level].filter(Boolean).join(', ') : t.name; }
 
 const open = new Set(), weekOn = new Map();
-let find = '', tab = 'plan';
+let find = '';
 /** `pick` is set when he's choosing a block for a client: { label, act }. */
 export function programShelves(pick = null) {
   const { groups, own } = shelves(), hide = (...words) => find && !words.join(' ').toLowerCase().includes(find) ? 'hidden' : '';
@@ -78,20 +78,7 @@ export const weekTable = d => html`<div class="card scroll"><table class="tbl pl
   ${d.notes?.length || d.tips?.length ? html`<ul class="tips">${[...(d.notes || []).map(([k, v]) => `${k}: ${v}`), ...(d.tips || [])].map(x => html`<li>${x}</li>`)}</ul>` : ''}`;
 const dietLine = t => [t.targets.kcal && `${Number(t.targets.kcal).toLocaleString('en-GB')} kcal`, t.targets.p && `${t.targets.p} g protein`, `${t.meals} ${t.meals === 1 ? 'meal' : 'meals'}`].filter(Boolean).join(', ');
 export const savedDiets = () => [...S.diets].sort((a, b) => (a.data.targets.kcal || 0) - (b.data.targets.kcal || 0) || a.data.name.localeCompare(b.data.name));
-export const dietPicks = act => html`<ul class="list">${savedDiets().map(t => html`<li><button class="linkrow" data-do="${act}" data-id="${t.id}"><span><b>${t.data.name}</b><span>${dietLine(t.data)}</span></span>${icon('right', 'go')}</button></li>`)}</ul>`;
-export function dietShelves() {
-  const list = savedDiets();
-  if (!list.length) return empty('No diet plans yet', 'Press New to paste one from Google Sheets or build one here.');
-  return html`<p class="muted">${list.length} diet ${list.length === 1 ? 'plan' : 'plans'}. Load the closest one for a client, then change it for them. The one here stays as it is.</p>${list.map(t => { const key = 'd:' + t.id, on = open.has(key); return html`<article class="card ptype"><div class="blockrow"><button class="foldbtn" data-do="fold" data-k="${key}" data-diet="${t.id}" aria-expanded="${String(on)}"><b>${t.data.name}</b><span>${dietLine(t.data)}${t.data.about ? html`. ${t.data.about}` : ''}</span>${icon('right')}</button>${on ? dietView(t) : ''}</div></article>`; })}`;
-}
-function dietView(t) {
-  if (!hasWhole('dietplan', t.id)) return html`<p class="muted pad">Opening it…</p>`;
-  const d = getWhole('dietplan', t.id);
-  return html`<div class="blockview"><div class="prog-btns"><button class="btn btn--small" data-do="giveDiet" data-id="${t.id}">Give to a client</button><a class="btn btn--small btn--line" href="#/dietplan/${t.id}">${icon('edit')} Edit</a><button class="btn btn--small btn--line" data-do="copyDietPlan" data-id="${t.id}">Make a copy</button></div>
-    <dl class="tiles">${[['Calories', d.targets.kcal, ''], ['Protein', d.targets.p, ' g'], ['Carbs', d.targets.c, ' g'], ['Fat', d.targets.f, ' g'], ['Water', d.targets.water, ' L']].filter(x => x[1]).map(([l, v, u]) => html`<div class="tile"><dt>${l}</dt><dd>${Number(v).toLocaleString('en-GB')}<small>${u}</small></dd></div>`)}</dl>
-    ${seg([['plan', 'Meal plan'], ['recipes', 'Recipes'], ['shopping', 'Shopping list']], tab, 'dietTab')}
-    ${tab === 'plan' ? weekTable(d) : tab === 'recipes' ? html`<div class="recipe-cols">${recipesView(d)}</div>` : html`<div class="shop-cols">${shoppingView(d)}</div>`}</div>`;
-}
+export const dietPicks = act => html`<ul class="list">${savedDiets().map(t => html`<li><button class="linkrow" data-do="${act}" data-id="${t.id}">${t.data.photos?.length ? html`<img class="mthumb" src="${photoUrl(t.data.photos[0], true)}" alt="" width="64" height="64" loading="lazy">` : ''}<span><b>${t.data.name}</b><span>${[t.data.group, dietLine(t.data)].filter(Boolean).join('. ')}</span></span>${icon('right', 'go')}</button></li>`)}</ul>`;
 /** Who to give it to. */
 export function clientSheet(title, act, id, need, line) {
   const list = active().filter(c => !doc(c, 'membership') || planOf(c)?.can[need]);
@@ -100,14 +87,11 @@ export function clientSheet(title, act, id, need, line) {
 export const showOnly = keys => { open.clear(); keys.forEach(k => open.add(k)); };
 on({
   fold(el) {
-    const { k, id, diet } = el.dataset, was = open.has(k);
+    const { k, id } = el.dataset, was = open.has(k);
     if (was) open.delete(k); else open.add(k);
-    if (diet) setDiet(() => getWhole('dietplan', diet));
     render();
     if (!was && id && !hasWhole('template', id)) return wholeProgram(id).then(render);
-    if (!was && diet && !hasWhole('dietplan', diet)) return wholeDiet(diet).then(render);
   },
   showWeek(el) { weekOn.set(el.dataset.id, +el.dataset.k); render(); },
-  dietTab(el) { tab = el.dataset.k; render(); },
   findProgram(el) { find = el.value.trim().toLowerCase(); document.querySelectorAll('.ptype[data-name]').forEach(r => { r.hidden = !r.dataset.name.includes(find); }); document.querySelectorAll('[data-shelf]').forEach(s => { s.hidden = !s.querySelector('.ptype:not([hidden])'); }); },
 });

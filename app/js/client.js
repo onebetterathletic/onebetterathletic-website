@@ -3,8 +3,10 @@ import { S, allDocs, call, getDoc, load, save, setLocal } from './api.js';
 import { can, dayDoc, lockedPanel, member, plan, saveDay, units } from './access.js';
 import { foundingOff, PHOTOS, planWith } from './core.js';
 import { eat, mealRow, mealScreen, nextMeal, nowAt, plateRow, waterCard } from './eat.js';
+import { cookWords } from './cooking.js';
 import { adherence, planFor } from './food.js';
 import { habitsPill, habitsToday, habitsView } from './habits.js';
+import { cookNotice, cookScreen, cookSetup, mustAsk } from './prep.js';
 import { activeWorkout, beginWorkout, FEEL } from './workout.js';
 import { allDays, clampWeek, currentProgram, doneLogs, groupKind, groups, lastWeek, logDate, phaseFor, scoreText, sessionMins, setAmount, stepOf, strengthHistory, upNext, weekNumber, weekSessions, weeksOnTrack, trainDays, weekPlan } from './training.js';
 import { bar, chain, closeSheet, empty, go, letSleep, lineChart, on, render, seg, sheet, spark, toast } from './ui.js';
@@ -24,10 +26,11 @@ export function clientTabs() {
 export function clientScreen(path) {
   const [page, a, from] = path;
   if (S.locked) return you();
+  if (mustAsk(can('eat'))) return cookScreen();
   if (lastPage === 'meal' && page !== 'meal') letSleep(); // done cooking, so the screen can turn itself off again
   if ((page || 'today') === 'today' && !['today', 'day', 'log'].includes(lastPage)) pick = null;
   lastPage = page || 'today';
-  const screens = { today: todayScreen, train, day: () => dayPreview(a, from), log: () => logScreen(a, from), eat: () => eat(a), meal: () => mealScreen(path), shopping: () => eat('shopping'), progress: () => progress(a), checkin, you, photos };
+  const screens = { today: todayScreen, train, day: () => dayPreview(a, from), log: () => logScreen(a, from), eat: () => eat(a, from), meal: () => mealScreen(path), shopping: () => eat('shopping'), progress: () => progress(a), checkin, you, photos };
   return (screens[page] || todayScreen)();
 }
 const head = (title, sub = '', back = '') => html`<header class="head">${back ? html`<a class="back" href="${back}">${icon('left')} Back</a>` : ''}<h1>${title}</h1>${sub ? html`<p>${sub}</p>` : ''}</header>`;
@@ -102,6 +105,7 @@ function notices() {
   if (m.status === 'due') add('notice--due', 'note', 'Payment didn’t go through', 'Usually it’s an expired card. Tap to sort it.', '#/you');
   const next = upNext(S.docs);
   if (next && can('train')) add('', 'train', `Next up: ${next.name}`, `It starts ${niceLong(next.start)}. Finish this one first.`, '#/train');
+  if (can('eat')) { const c = cookNotice(getDoc('diet')); if (c) list.push(c); }
   if (checkinDue()) add('notice--gold', 'note', 'Time for your weekly check-in', 'It takes about a minute.', '#/checkin');
   if (missing.length) add('notice--gold', 'you', missing.length === 3 ? 'Add your starting photos' : `${missing.length} starting ${missing.length === 1 ? 'photo' : 'photos'} to go`, 'Calum needs front, side and back before you get going.', '#/photos');
   const seen = flag('oba:seen') || '';
@@ -246,6 +250,7 @@ function you() {
       <li><a class="linkrow" href="/cancel" target="_blank" rel="noopener"><span><b>Cancel my plan</b><span>${f.inMin ? `Runs to at least ${nice(f.minEnd)}` : 'Runs to the end of the month you’ve paid for'}</span></span>${icon('right', 'go')}</a></li></ul>
     ${S.locked ? '' : html`${contact()}<section><div class="sec-head"><h2>Profile</h2></div><ul class="card list">
       ${noPhotos ? '' : html`<li><a class="linkrow" href="#/photos"><span><b>Starting photos</b><span>${missing.length ? `${3 - missing.length} of 3 added` : 'All three added'}</span></span>${missing.length ? html`<em class="pill pill--due">To do</em>` : html`<span class="tick on">${icon('check')}</span>`}${icon('right', 'go')}</a></li>`}
+      ${can('eat') ? html`<li><button class="linkrow" data-do="askCook"><span><b>Cooking</b><span>${cookWords(cookSetup())}</span></span>${icon('right', 'go')}</button></li>` : ''}
       ${program() ? html`<li><button class="linkrow" data-do="askDays"><span><b>Training days</b><span>${daysText(trainDays(perWeek(), myDays()))}</span></span>${icon('right', 'go')}</button></li>` : ''}
       <li class="linkrow"><span><b>Weights in</b><span>For lifting and body weight</span></span>${seg([['kg', 'kg'], ['lb', 'lb']], units(), 'setUnits')}</li>
       ${standalone() ? '' : html`<li><button class="linkrow" data-do="install"><span><b>Put this on your home screen</b><span>Then it opens like any other app</span></span>${icon('right', 'go')}</button></li>`}
