@@ -34,14 +34,14 @@ export const shape = t => `${t.weeks} ${t.weeks === 1 ? 'week' : 'weeks'}, ${day
 /** Every program by section and name, with its levels and blocks in order. His own one-offs have no section. */
 export function shelves() {
   const typed = S.templates.filter(t => t.data.type), at = l => (LEVELS.indexOf(l) + 1) || 9;
-  const groups = [...GROUPS, ...new Set(typed.map(t => t.data.group || 'Other').filter(g => !GROUPS.includes(g)))];
+  const groups = [...new Set([...typed.map(t => t.data.group || 'Other').filter(g => !GROUPS.includes(g)), ...GROUPS])];
   return { own: S.templates.filter(t => !t.data.type).sort((a, b) => a.data.name.localeCompare(b.data.name)),
     groups: groups.map(group => { const inIt = typed.filter(t => (t.data.group || 'Other') === group);
       return { group, types: [...new Set(inIt.map(t => t.data.type))].sort((a, b) => a.localeCompare(b)).map(type => { const mine = inIt.filter(t => t.data.type === type).sort((a, b) => at(a.data.level) - at(b.data.level) || (a.data.part || 1) - (b.data.part || 1));
         return { type, levels: [...new Set(mine.map(t => t.data.level || ''))].map(level => ({ level, list: mine.filter(t => (t.data.level || '') === level) })) }; }) }; }).filter(g => g.types.length) };
 }
-/** "Weeks 5–8" for the second block, going by the blocks before it. */
-const before = (list, i) => sum(list.slice(0, i).map(t => t.data.weeks)), span = (list, i) => weeksText(before(list, i) + 1, before(list, i) + list[i].data.weeks);
+/** "Weeks 5–8" for the second block, going by the blocks before it. A list that starts at block 3 starts at week 9. */
+const before = (list, i) => ((list[0].data.part || 1) - 1) * list[0].data.weeks + sum(list.slice(0, i).map(t => t.data.weeks)), span = (list, i) => weeksText(before(list, i) + 1, before(list, i) + list[i].data.weeks);
 export function programTitle(t) { return t.type ? [t.type, t.level].filter(Boolean).join(', ') : t.name; }
 
 const open = new Set(), weekOn = new Map();
