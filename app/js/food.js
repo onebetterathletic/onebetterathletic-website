@@ -106,7 +106,7 @@ export const shopping = (diet, people = 1) => addUp([...weekCount(diet)].map(([i
 const AISLES = [
   ['Frozen', /frozen/i],
   ['Pantry', /(peanut|almond|cashew) butter|butter beans|kidney beans|black beans|chickpeas|lentils|coconut (milk|cream)|\bstock\b|fish sauce|chocolate|cocoa|in springwater|in brine|in oil|\btin(ned|s)?\b|paste$|crushed tomatoes|passata|cornflour|dried (oregano|mixed|basil|thyme)|powder|paprika|cumin|cinnamon|masala|flakes|^(?!pomegranate).*\bseeds?\b|\boil$|sauce|tamari|salsa|vinegar|mustard|mayo|honey|syrup|\bjam\b|gherkins|olives|capers|peppercorns|walnuts|almonds|cashews|peanuts|\bnuts\b|granola|muesli|protein$|whey|salt|spice|seasoning|coffee|sugar|stevia|splenda|xanthan|^(plain|self.raising|wholemeal) flour|baking/i],
-  ['Bread, rice & pasta', /bread|sourdough|wrap|tortilla|\brice\b|pasta|spaghetti|penne|noodle|\bbuns?\b|bagel|\brolls?\b|couscous|quinoa|\boats\b/i],
+  ['Bread, rice & pasta', /bread|sourdough|wrap|tortilla|\brice\b|pasta|spaghetti|fettuccine|penne|noodle|\bbuns?\b|bagel|\brolls?\b|couscous|quinoa|\boats\b/i],
   ['Meat & fish', /chicken|beef|steak|mince|pork|lamb|turkey|\bham\b|bacon|salmon|tuna|fish|barramundi|prawn/i],
   ['Fruit & veg', /butternut|butter lettuce|pomegranate|eggplant/i],
   ['Dairy & eggs', /\bmilk\b|yoghurt|yogurt|cheese|butter|\bcream|feta|parmesan|cheddar|mozzarella|halloumi|\beggs?\b|spread$/i],
