@@ -2,6 +2,7 @@
 import { S, allDocs, call, getDoc } from './api.js';
 import { lockReason, PLANS, FEATURES, planWith } from './core.js';
 import { adherence } from './food.js';
+import { habitsOf } from './habits.js';
 import { answers, membershipFacts, photosNeeded, quote } from './client.js';
 import { completion, currentProgram, doneLogs, lastWeek, logDate, strengthGain, upNext, weekNumber, weekSessions } from './training.js';
 import { render, toast, trend } from './ui.js';
@@ -34,7 +35,8 @@ export function facts(c) {
   const t = trend(weights(c.docs)), w = t.at(-1), before = t.filter(x => diffDays(x.date, today()) >= 7).at(-1);
   const avg = k => { const v = days.map(d => doc(c, 'day', d)?.[k]).filter(x => x != null); return v.length ? sum(v) / v.length : null; };
   const touch = [...logs.map(logDate), ...docs(c, 'day').map(d => d.id), ...docs(c, 'checkin').map(d => d.data.date)].filter(d => d <= today()).sort().at(-1);
-  return { p, program, diet, wk: over ? null : wk, over, four: started ? completion(program, logs, today(), 4) : null, strength: p?.can.train ? strengthGain(logs, addDays(today(), -28)) : null,
+  const H = p?.can.habits ? habitsOf(c.docs) : null, habits = H?.tally(addDays(today(), -7), addDays(today(), -1)) || null;
+  return { p, program, diet, H, habits, wk: over ? null : wk, over, four: started ? completion(program, logs, today(), 4) : null, strength: p?.can.train ? strengthGain(logs, addDays(today(), -28)) : null,
     food, weight: w?.v, change: w && before ? w.v - before.v : null, sleep: avg('sleep'), water: avg('water'), active: touch || c.user.lastSeen };
 }
 
@@ -50,6 +52,9 @@ export function flags(c) {
   for (const l of notesWaiting(c)) add(3, `Left a note on ${l.data.name}`, '#/inbox', 'note');
   if (f.p?.can.train && !doc(c, 'program')) add(1, 'Needs a program', `#/program/${c.user.id}`, 'train');
   if (f.p?.can.eat && !doc(c, 'diet')) add(1, 'Needs a meal plan', `#/diet/${c.user.id}`, 'eat');
+  if (f.H && !f.H.open.length) add(1, 'Needs habits', base + '/habits/edit', 'list');
+  if (f.H?.open.length && !f.H.began && diffDays(f.H.open[0].plan[0].from, today()) >= 3) add(3, 'Hasn’t ticked a habit yet', base + '/habits', 'list');
+  if (f.habits?.due > 9 && f.habits.share < 0.5) add(3, `Habits at ${pct(f.habits.share)} this week`, base + '/habits', 'list');
   if (f.program && !upNext(c.docs)) { const left = lastWeek(f.program) - weekNumber(f.program); if (left <= 0) add(2, left < 0 ? 'Program has finished. Load the next one' : 'Last week of the program. Load the next one', `#/client/${c.user.id}/program`, 'train'); }
   const missing = photosNeeded(c.docs);
   if (missing.length && c.user.status === 'active') add(4, missing.length === 3 ? 'No starting photos yet' : `Missing ${missing.join(' and ')} photo`, base + '/body', 'you');
@@ -77,9 +82,9 @@ export const setEditing = k => { editing = k; };
 export function checkinCard(c, x, withName) {
   const key = 'checkin:' + x.id, r = doc(c, 'reply', key), prev = docs(c, 'checkin').filter(y => y.id < x.id).sort((a, b) => b.id.localeCompare(a.id))[0];
   const change = x.data.weight && prev?.data.weight ? x.data.weight - prev.data.weight : null, end = addDays(x.id, 6);
-  const week = doneLogs(docs(c, 'log')).filter(l => logDate(l) >= x.id && logDate(l) <= end), notes = week.filter(l => l.data.note);
+  const week = doneLogs(docs(c, 'log')).filter(l => logDate(l) >= x.id && logDate(l) <= end), notes = week.filter(l => l.data.note), kept = planOf(c)?.can.habits ? habitsOf(c.docs).tally(x.id, end) : null;
   return html`<article class="card pad ci">${withName ? html`<header class="ci-who">${avatar(c)}<a href="#/client/${c.user.id}"><b>${c.user.name}</b></a><span class="muted">Check-in, ${nice(x.data.date || x.id)}</span></header>` : html`<h3>Week of ${nice(x.id)}</h3>`}
     ${answers(x.data, 'kg')}${change != null ? html`<p class="muted small">${Math.abs(change) < 0.05 ? 'Same weight as' : `${change < 0 ? 'Down' : 'Up'} ${Math.abs(change).toFixed(1)} kg since`} the last check-in.${week.length ? ` ${week.length} ${week.length === 1 ? 'workout' : 'workouts'} that week.` : ''}</p>` : ''}
-    ${x.data.note ? quote(firstName(c.user.name), x.data.note) : ''}${notes.map(l => html`<p class="small"><b>${l.data.name}:</b> ${l.data.note}</p>`)}
+    ${kept?.due ? html`<p class="muted small">Habits that week: ${kept.done} of ${kept.due}.</p>` : ''}${x.data.note ? quote(firstName(c.user.name), x.data.note) : ''}${notes.map(l => html`<p class="small"><b>${l.data.name}:</b> ${l.data.note}</p>`)}
     ${r && editing !== c.user.id + key ? html`${quote('You', r.text, true)}<button class="linkbtn" data-do="editReply" data-k="${c.user.id + key}">Edit reply</button>` : replyBox(c, key, r?.text)}</article>`;
 }

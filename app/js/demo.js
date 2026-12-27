@@ -6,7 +6,7 @@ import { summary } from './pack.js';
 import { cuttingDiet, cuttingProgram } from './sample.js';
 import { norm, parseSets, phaseFor } from './training.js';
 
-const KEY = 'oba:demo6';
+const KEY = 'oba:demo7';
 let mem = null;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* keep going in memory */ } };
 function data() {
@@ -127,6 +127,7 @@ function seed() {
     { id: 'maya', role: 'client', name: 'Maya Brooks', email: 'maya@example.com', status: 'active', joined: addDays(start, -3), lastSeen: addDays(t, -1) },
     { id: 'sam', role: 'client', name: 'Sam Keller', email: 'sam@example.com', status: 'active', joined: addDays(start, 9), lastSeen: t },
     { id: 'theo', role: 'client', name: 'Theo Laurent', email: 'theo@example.com', status: 'active', joined: addDays(start, -40), lastSeen: addDays(t, -6) },
+    { id: 'leo', role: 'client', name: 'Leo Marsh', email: 'leo@example.com', status: 'active', joined: addDays(start, -28), lastSeen: t },
     { id: 'nina', role: 'client', name: 'Nina Park', email: 'nina@example.com', status: 'active', joined: t, lastSeen: t },
   ];
   const docs = { coach: [...demoLibrary(), { kind: 'dietplan', id: 'cut2300', data: { ...cuttingDiet(), about: 'Men losing fat on early starts' } }, { kind: 'shared', id: 'main', data: { whatsapp: '', billing: '', videos: demoVideos().videos, plans: {} } }, { kind: 'shared', id: 'options', data: demoVideos().options }] };
@@ -143,6 +144,7 @@ function seed() {
     if (program) put('program', 'main', program);
     if (before) put('pastprogram', `${before.start}:${before.pid}`, before);
     if (diet) put('diet', 'main', diet);
+    if (o.habits) put('habits', 'main', { list: o.habits.map(({ kept, ...h }) => h) });
     if (o.fresh) return;
     const first = o.earlier || start, weeks = Math.round((toDate(start) - toDate(first)) / 6048e5) + 4, slots = [[0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4]];
     for (let w = 0; w <= weeks; w++) {
@@ -169,6 +171,7 @@ function seed() {
         if (o.cut && past && di === 5 && w % 3 === 1) d.extras = [{ name: 'Two stubbies after work', kcal: 290, p: 2 }];
         if (o.cut && past && di === 4 && left < 3) d.meals.Treat = { done: true, id: 'mousse' };
         if (past && [0, 2, 4].includes(di)) d.weight = Math.round((o.from - o.drop * (w * 7 + di) / 7 + (r() - 0.5) * 0.9) * 10) / 10;
+        for (const h of o.habits || []) if (past && !h.auto && date >= h.plan[0].from && r() < h.kept + w * 0.02) (d.habits ||= {})[h.id] = 1;
         put('day', date, d);
       });
       if (left > 0 && !(o.stops && left === 1)) {
@@ -184,6 +187,10 @@ function seed() {
   person('maya', { seed: 21, ask: 'eat', about: { age: 27, city: 'Melbourne', job: 'Nurse, rotating shifts', days: '4 a week', injuries: 'Old ankle sprain, cleared to train' }, goal: 'Get faster for touch footy season', plan: 'training', cur: 'AUD', founding: true, start: addDays(start, -3), train: true, effort: 0.8, food: 0, strong: 0.6, from: 66, drop: 0.05, photos: PHOTOS, replied: true, notes: ['Loved the sprints.', '', 'Missed one, had a wedding.', 'Back on it.'], replies: [] });
   person('sam', { seed: 33, goal: 'Eat better around shift work', plan: 'nutrition', cur: 'EUR', start: addDays(start, 9), effort: 0, food: 0.7, strong: 1, from: 84, drop: 0.4, photos: PHOTOS, notes: ['', '', 'Night shifts were tough.', 'Easier this week. Prep helped a lot.'], replies: [] });
   person('theo', { seed: 45, goal: 'Come back stronger after a long off-season', plan: 'performance', cur: 'EUR', status: 'due', start: addDays(start, -40), train: true, effort: 0.7, food: 0.5, strong: 0.9, from: 92, drop: 0.1, stops: 6, photos: PHOTOS, notes: ['Good.', 'Travelled for work.', ''], replies: [] });
+  const daily = (id, name, note, kept, more = {}, from = addDays(start, -28)) => ({ id, name, note, ...(more.auto && { auto: more.auto }), kept, plan: [{ from, days: more.days || null, ...(more.n && { n: more.n }) }] });
+  person('leo', { seed: 58, goal: 'Stay match fit while running a business', plan: 'elite', cur: 'AUD', start: addDays(start, -28), earlier: addDays(start, -28), train: true, eats: true, effort: 0.9, food: 0.8, strong: 1.1, from: 91, drop: 0.25, photos: PHOTOS, replied: true,
+    about: { age: 34, height: '186 cm', city: 'Sydney', job: 'Runs a building company', days: '4 a week', gym: 'Full gym', injuries: 'None' }, notes: ['Good first week on the habits.', 'Long days on site, still got the walks in.', '', 'Sleeping better since the phone went away.'], replies: ['Love it. Keep the walks after dinner.', 'That’s the hard week done. Nice work.'],
+    habits: [daily('protein', 'Protein at every meal', 'A palm-sized serve at breakfast, lunch and dinner.', 0.78), daily('water', 'Drink 2.5 L of water', 'Keep a bottle in the ute.', 0, { auto: 'water', n: 2.5 }), daily('steps', 'Walk 8,000 steps', 'A walk after dinner usually gets you there.', 0.72), daily('phone', 'Phone away before bed', 'Thirty minutes without a screen.', 0.6, { days: [0, 1, 2, 3, 6] }, addDays(start, -7))] });
   person('nina', { seed: 3, goal: 'First proper program', plan: 'performance', cur: 'USD', founding: true, start: t, train: true, eats: true, from: 68, fresh: true });
   return { as: 'john', users, docs };
 }

@@ -9,8 +9,7 @@ export function render() {
   const id = document.activeElement?.id, y = scrollY;
   renderer();
   scrollTo(0, y);
-  const now = $('.weeks [aria-pressed=true]');
-  if (now) now.parentElement.scrollLeft = now.offsetLeft - now.parentElement.clientWidth / 2 + now.offsetWidth / 2;
+  for (const now of [$('.weeks [aria-pressed=true]'), $('.ctabs [aria-current]')]) if (now) now.parentElement.scrollLeft = now.offsetLeft - now.parentElement.clientWidth / 2 + now.offsetWidth / 2;
   if (id) document.getElementById(id)?.focus({ preventScroll: true });
 }
 export const go = hash => { if (location.hash === hash) render(); else location.hash = hash; };
@@ -87,11 +86,11 @@ export const tick = done => html`<span class="tick ${done ? 'on' : ''}">${icon('
 export const seg = (items, current, action) => html`<div class="seg" role="tablist">${items.map(([k, label]) => html`<button role="tab" id="seg-${k}" aria-selected="${String(k === current)}" data-do="${action}" data-k="${k}">${label}</button>`)}</div>`;
 export const empty = (title, text) => html`<div class="empty"><b>${title}</b><p>${text}</p></div>`;
 
-/** One line over time. points: [{date, v}]; dots: raw readings shown faintly behind a trend; ahead: { date, v, lo, hi, text }, where it's heading. */
-export function lineChart(points, { fmt = v => v, label = '', dots = null, wide = false, ahead = null } = {}) {
+/** One line over time. points: [{date, v}]; dots: raw readings shown faintly behind a trend; ahead: { date, v, lo, hi, text }, where it's heading; whole: always show 0 to 100. */
+export function lineChart(points, { fmt = v => v, label = '', dots = null, wide = false, ahead = null, whole = false } = {}) {
   if (points.length < 2) return html`<p class="muted small">The chart starts once there are two entries.</p>`;
   const W = wide ? 700 : 340, H = wide ? 230 : 170, L = 38, R = 12, T = 14, B = 24;
-  const all = [...[...points, ...(dots || [])].map(p => p.v), ...(ahead ? [ahead.lo, ahead.hi] : [])];
+  const all = [...[...points, ...(dots || [])].map(p => p.v), ...(ahead ? [ahead.lo, ahead.hi] : []), ...(whole ? [0, 100] : [])];
   let lo = Math.min(...all), hi = Math.max(...all);
   const step = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000].find(s => (hi - lo) / s <= (wide ? 4 : 3)) || 500;
   lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; if (lo === hi) hi = lo + step;

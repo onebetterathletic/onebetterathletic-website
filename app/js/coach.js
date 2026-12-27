@@ -256,7 +256,7 @@ on({
   async sendReply(f) { const c = find(f.dataset.id); await coachSave(c, 'reply', f.dataset.key, { text: f.text.value.trim(), date: today() }); setEditing(''); closeSheet(); render(); toast(`Sent to ${firstName(c.user.name)}`); },
   editReply(el) { setEditing(el.dataset.k); render(); },
   findClient(el) { search = el.value.trim().toLowerCase(); document.querySelectorAll('.rrow[data-name]').forEach(r => { r.hidden = !r.dataset.name.includes(search); }); },
-  async savePlans(f) { await saveShared({ plans: Object.fromEntries(Object.keys(PLANS).map(p => [p, { can: Object.keys(FEATURES).filter(k => f.elements[`${p}:${k}`].checked), replies: f.elements[`${p}:replies`].value.trim().replace(/\.$/, '') || PLANS[p].replies }])) }); render(); toast('Saved. It’s live for everyone now'); },
+  async savePlans(f) { await saveShared({ plans: Object.fromEntries(Object.keys(PLANS).map(p => [p, { can: Object.keys(FEATURES).filter(k => f.elements[`${p}:${k}`].checked), seen: Object.keys(FEATURES), replies: f.elements[`${p}:replies`].value.trim().replace(/\.$/, '') || PLANS[p].replies }])) }); render(); toast('Saved. It’s live for everyone now'); },
   async saveContact(f) {
     const billing = f.billing.value.trim(), wa = f.whatsapp.value.trim();
     if (billing && !/^https:\/\/[\w.-]*stripe\.com\//.test(billing)) throw new Error('The billing page needs to be a Stripe link.');

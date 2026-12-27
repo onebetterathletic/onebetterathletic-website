@@ -65,6 +65,12 @@ const P = {
   list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.010M4 12h.010M4 18h.010"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>', lock: '<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
   note: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/>',
+  shoe: '<path d="M3.5 7v10.500h17V15c0-1.500-1-2.400-2.500-2.800L13 10.700 10.200 6.500C8.500 8.500 6 8.300 3.500 7zM3.500 14.200h17"/>',
+  phone: '<path d="M7 3h10v18H7zM11 17.800h2"/>',
+  fruit: '<path d="M12 8c-2-2-7-1.500-7 4 0 4.500 3 8.500 5 8.500 1 0 1.200-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8.500 0-5.500-5-6-7-4zM12 8c0-2 1-4 3-4.500"/>',
+  stretch: '<circle cx="12" cy="4.500" r="2"/><path d="M12 9v6M12 9.500 5.500 6M12 9.500 18.500 6M12 15l-4 5.500M12 15l4 5.500"/>',
+  glass: '<path d="M7 3h10l-1 7a4 4 0 0 1-8 0zM12 14v6M8.500 20.500h7"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
 };
 export const icon = (name, cls = '') => new Safe(`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`);

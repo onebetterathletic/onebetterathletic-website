@@ -3,6 +3,7 @@ import { coachSave } from './api.js';
 import { foundingOff, lockReason, PHOTOS, PLANS } from './core.js';
 import { recipesView, setDiet, shoppingView } from './eat.js';
 import { cost, eaten, planFor, recipeGaps, shoppingList } from './food.js';
+import { habitsTab } from './habitplan.js';
 import { SCALE, daysText, loadPhotos, logBody, membershipFacts, myDays, photosNeeded, quote, silhouette } from './client.js';
 import { weekTable } from './library.js';
 import { blocks, clampWeek, completion, currentProgram, doneLogs, exerciseHistory, exercisesOf, lastWeek, logDate, newBests, norm, pastPrograms, phaseFor, programGrid, setAmount, setsDone, strengthGain, trainDays, upNext, volume, weekNumber, weeksText } from './training.js';
@@ -13,16 +14,16 @@ import { avatar, checkinCard, doc, docs, facts, find, flags, kg, loadHistory, pc
 import { watchButton } from './video.js';
 import { weightPanel, weights } from './weight.js';
 
-const TABS = [['overview', 'Overview'], ['program', 'Program', 'train'], ['strength', 'Strength', 'train'], ['workouts', 'Workouts', 'train'], ['food', 'Food', 'eat'], ['body', 'Body'], ['checkins', 'Check-ins'], ['membership', 'Membership']];
+const TABS = [['overview', 'Overview'], ['program', 'Program', 'train'], ['strength', 'Strength', 'train'], ['workouts', 'Workouts', 'train'], ['food', 'Food', 'eat'], ['habits', 'Habits', 'habits'], ['body', 'Body'], ['checkins', 'Check-ins'], ['membership', 'Membership']];
 export function profile(id, tab = 'overview', extra = '') {
   const c = find(id);
   if (!c) return html`<header class="head"><a class="back" href="#/clients">${icon('left')} Clients</a><h1>Not found</h1></header>`;
   loadHistory(c);
-  const f = facts(c), logged = docs(c, 'log').length, tabs = TABS.filter(([, , need]) => !need || f.p?.can[need] || !doc(c, 'membership') || (need === 'train' ? logged || doc(c, 'program') : doc(c, 'diet'))), cur = tabs.some(t => t[0] === tab) ? tab : 'overview';
+  const f = facts(c), logged = docs(c, 'log').length, tabs = TABS.filter(([, , need]) => !need || f.p?.can[need] || !doc(c, 'membership') || { train: logged || doc(c, 'program'), eat: doc(c, 'diet'), habits: doc(c, 'habits') }[need]), cur = tabs.some(t => t[0] === tab) ? tab : 'overview';
   const m = doc(c, 'membership'), sub = [f.p?.name, m && `since ${nice(m.start, { month: 'long', year: 'numeric' })}`, `last active ${ago(f.active).toLowerCase()}`].filter(Boolean).join(', ');
   setDiet(() => doc(c, 'diet'));
   return html`<header class="head who-head"><a class="back" href="#/clients">${icon('left')} Clients</a><div class="who-line">${avatar(c)}<div><h1>${c.user.name}</h1><p>${sub}</p></div>${statusPill(c)}</div>${doc(c, 'profile')?.goal ? html`<p class="goal"><b>Goal</b> ${doc(c, 'profile').goal}</p>` : ''}</header>
-    <div class="page page--wide"><nav class="ctabs" aria-label="${c.user.name}">${tabs.map(([k, l]) => html`<a href="#/client/${id}/${k}" ${k === cur ? 'aria-current=page' : ''}>${l}</a>`)}</nav>${{ overview, program, strength, workouts, food, body, checkins, membership }[cur](c, f, extra)}</div>`;
+    <div class="page page--wide"><nav class="ctabs" aria-label="${c.user.name}">${tabs.map(([k, l]) => html`<a href="#/client/${id}/${k}" ${k === cur ? 'aria-current=page' : ''}>${l}</a>`)}</nav>${{ overview, program, strength, workouts, food, habits: habitsTab, body, checkins, membership }[cur](c, f, extra)}</div>`;
 }
 const tile = (label, value, note = '', extra = '') => html`<div class="tile"><dt>${label}</dt><dd>${value}</dd>${extra}${note ? html`<small>${note}</small>` : ''}</div>`;
 const th = (...names) => html`<thead><tr>${names.map(n => html`<th scope="col">${n}</th>`)}</tr></thead>`;
@@ -38,6 +39,7 @@ function overview(c, f) {
       ${gain != null ? tile('Strength gain', `${signed(gain, 0) || 0}%`, 'This program, average lift') : ''}
       ${now ? tile('Body weight', html`${now.toFixed(1)}<small> kg</small>`, from ? `${signed(now - from)} kg since the start` : '') : ''}
       ${f.food != null ? tile('Meals ticked', pct(f.food), 'Last 7 days') : ''}
+      ${f.habits?.due ? tile('Habits', pct(f.habits.share), `${f.habits.done} of ${f.habits.due}, last 7 days`) : ''}
       ${f.sleep != null ? tile('Sleep', html`${f.sleep.toFixed(1)}<small> h</small>`, `Water ${f.water?.toFixed(1) ?? '–'} L a day`) : ''}</dl>
     <div class="cols cols--main"><div>
       ${f.program ? html`<section><div class="sec-head"><h2>${f.program.name}</h2><a href="#/client/${id}/program">Open program</a></div>${gridCard(c, f.program)}</section>` : ''}
@@ -203,7 +205,7 @@ function membership(c) {
       <label>Email they pay with, if it’s different<input name="payEmail" type="email" autocapitalize="none" value="${m.payEmail || ''}" placeholder="${c.user.email}"></label>
       <label>Founding discount<select name="founding">${[['0', 'None'], ['20', '20% off (FOUNDING20)'], ['40', '40% off for 3 months (FOUNDING40)']].map(([k, l]) => opt(k, l, String(foundingOff(m))))}</select></label>
       <button class="btn">Save</button></form>
-    <div class="stack">${asks.length ? html`<div class="card pad"><h3>They asked about</h3><ul class="ticks">${asks.map(a => html`<li>${icon('up')}<span>${{ train: 'Training', eat: 'Food and recipes', checkin: 'Weekly check-ins', notes: 'Replies to workout notes', whatsapp: 'WhatsApp', call: 'A weekly video call' }[a.id] || a.id}, ${ago(a.data.date).toLowerCase()}</span></li>`)}</ul><button class="linkbtn" data-do="askDone" data-id="${id}">Dealt with it</button></div>` : ''}
+    <div class="stack">${asks.length ? html`<div class="card pad"><h3>They asked about</h3><ul class="ticks">${asks.map(a => html`<li>${icon('up')}<span>${{ train: 'Training', eat: 'Food and recipes', habits: 'Habits', checkin: 'Weekly check-ins', notes: 'Replies to workout notes', whatsapp: 'WhatsApp', call: 'A weekly video call' }[a.id] || a.id}, ${ago(a.data.date).toLowerCase()}</span></li>`)}</ul><button class="linkbtn" data-do="askDone" data-id="${id}">Dealt with it</button></div>` : ''}
       ${saved ? html`<div class="card pad"><h3>Right now</h3><p>${f.p.name}, ${money(f.price, f.cur)} a month${f.then ? ` ${f.then}` : ''}.</p><p class="muted">${why ? { payment: 'Locked out until the payment goes through.', ended: 'Locked out, their plan has ended.', coach: 'Locked by you.' }[why] : 'Has full access to their plan.'} ${f.inMin ? `Month ${f.month} of the 3-month minimum, which ends ${nice(f.minEnd)}.` : `Past the minimum, month ${f.month}.`}</p><h4>What they can use</h4><ul class="ticks">${f.p.includes.map(x => html`<li>${icon('check')}${x}</li>`)}</ul></div>` : ''}
       <div class="card pad"><h3>Login</h3><p class="muted">${c.user.email}</p><button class="btn btn--line wide mt" data-do="invite" data-id="${id}">${c.user.status === 'invited' ? 'Get their invite link' : 'Get a new password link'}</button></div>
       <div class="card pad"><h3>When they finish</h3>${c.user.status === 'archived' ? html`<p class="muted">Archived. They can’t sign in.</p><div class="stack mt"><button class="btn btn--line" data-do="archive" data-id="${id}" data-to="active">Bring them back</button><button class="btn btn--danger" data-do="askDelete" data-id="${id}">Delete everything</button></div>` : html`<p class="muted">Archiving signs them out and keeps their history.</p><button class="btn btn--line wide mt" data-do="archive" data-id="${id}" data-to="archived">Archive ${firstName(c.user.name)}</button>`}</div></div></div>`;
