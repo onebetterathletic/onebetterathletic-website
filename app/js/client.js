@@ -4,6 +4,7 @@ import { can, dayDoc, lockedPanel, member, plan, saveDay, units } from './access
 import { foundingOff, PHOTOS, planWith } from './core.js';
 import { eat, mealRow, mealScreen, nextMeal, nowAt, plateRow, waterCard } from './eat.js';
 import { adherence, planFor } from './food.js';
+import { habitsPill, habitsToday, habitsView } from './habits.js';
 import { activeWorkout, beginWorkout, FEEL } from './workout.js';
 import { allDays, clampWeek, currentProgram, doneLogs, groupKind, groups, lastWeek, logDate, phaseFor, scoreText, sessionMins, setAmount, stepOf, strengthHistory, upNext, weekNumber, weekSessions, weeksOnTrack, trainDays, weekPlan } from './training.js';
 import { bar, chain, closeSheet, empty, go, letSleep, lineChart, on, render, seg, sheet, spark, toast } from './ui.js';
@@ -116,9 +117,9 @@ function notices() {
 function todayScreen() {
   const d = dayDoc(), diet = can('eat') && getDoc('diet'), date = picked(), isToday = date === today(), h = new Date().getHours(), [first, ...more] = notices(), says = list => list.length ? html`<section class="notices">${list}</section>` : '';
   const lastW = latestWeight(), up = diet && isToday && nowAt(diet).next?.slot, w = d.weight ? `${showKg(d.weight, units())} ${units()}` : 'Weigh in';
-  return html`<header class="home"><div class="home-in"><div class="home-hi"><h1>${h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening'}, ${firstName(S.me.name)}</h1><img src="/app/img/mark.svg" alt="" width="46"></div>${calendar(date)}${can('train') ? dayCard(date) : isToday ? foodCard() : ''}</div></header><div class="page page--today">${first ? html`<section class="notices ${member().status === 'due' ? '' : 'notices--slim'}">${first}</section>` : ''}
-    ${diet ? html`<section id="food"><div class="sec-head"><h2>${isToday ? 'Today’s food' : `Food, ${nice(date, { weekday: 'long', day: 'numeric', month: 'long' })}`}</h2><a href="#/eat/recipes">Recipes</a></div>${date > today() ? '' : plateRow(diet, date)}<ul class="card list">${planFor(diet, date, dayDoc(date)).map(m => mealRow(m, date, { next: m.slot === up, from: 'home' }))}</ul></section>` : ''}${says(more)}
-    <section><div class="sec-head"><h2>Daily habits</h2></div><div class="habits">
+  return html`<header class="home"><div class="home-in"><div class="home-hi"><h1>${h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening'}, ${firstName(S.me.name)}</h1>${habitsPill() || html`<img src="/app/img/mark.svg" alt="" width="46">`}</div>${calendar(date)}${can('train') ? dayCard(date) : isToday ? foodCard() : ''}</div></header><div class="page page--today">${first ? html`<section class="notices ${member().status === 'due' ? '' : 'notices--slim'}">${first}</section>` : ''}
+    ${diet ? html`<section id="food"><div class="sec-head"><h2>${isToday ? 'Today’s food' : `Food, ${nice(date, { weekday: 'long', day: 'numeric', month: 'long' })}`}</h2><a href="#/eat/recipes">Recipes</a></div>${date > today() ? '' : plateRow(diet, date)}<ul class="card list">${planFor(diet, date, dayDoc(date)).map(m => mealRow(m, date, { next: m.slot === up, from: 'home' }))}</ul></section>` : ''}${habitsToday(date)}${says(more)}
+    <section><div class="sec-head"><h2>Water, sleep and weight</h2></div><div class="habits">
       ${waterCard(diet)}
       <div class="habit"><div>${icon('sleep')}<b>${d.sleep ?? '–'}<small> hours</small></b><span>Sleep last night</span></div>${bar(d.sleep || 0, 8, 'Sleep')}<div class="habit-btns">${d.sleep == null ? html`<button id="s-more" class="only" data-do="sleep" data-n="0">Add hours</button>` : html`<button id="s-less" data-do="sleep" data-n="-0.5" aria-label="Half an hour less">−</button><button id="s-more" data-do="sleep" data-n="0.5" aria-label="Half an hour more">+</button>`}</div></div>
       <button class="habit habit--wide" id="weigh" data-do="weigh">${icon('scale')}<span><b>${w}</b><span>${d.weight ? 'Logged this morning. Tap to change it.' : lastW ? `Last: ${showKg(lastW.v, units())} ${units()}, ${ago(lastW.date).toLowerCase()}. Three mornings a week is plenty.` : 'First thing in the morning, before breakfast.'}</span></span>${icon('right', 'go')}</button>
@@ -183,10 +184,11 @@ export function strengthPanel(docs, u, action = 'pickLift') {
 export const SCALE = { sleep: ['Sleep', ['Terrible', 'Poor', 'OK', 'Good', 'Great']], energy: ['Energy', ['Flat', 'Low', 'OK', 'Good', 'Flying']], hunger: ['Hunger', ['Never', 'A little', 'Normal', 'Hungry', 'Starving']], stress: ['Stress', ['None', 'Low', 'Some', 'High', 'Very high']], training: ['Training', ['Rough', 'Below par', 'OK', 'Good', 'Great']] };
 export const answers = (c, u) => html`<dl class="answers">${c.weight ? html`<div><dt>Weight</dt><dd>${showKg(c.weight, u)} ${u}</dd></div>` : ''}${Object.entries(SCALE).filter(([k]) => c[k]).map(([k, [l, w]]) => html`<div><dt>${l}</dt><dd>${w[c[k] - 1]}<span class="dots5" aria-hidden="true">${[1, 2, 3, 4, 5].map(i => html`<i class="${i <= c[k] ? 'on' : ''}"></i>`)}</span></dd></div>`)}</dl>`;
 function progress(tab) {
-  const tabs = [['weight', 'Weight'], ['strength', 'Strength'], ['checkins', 'Check-ins']], cur = tabs.some(t => t[0] === tab) ? tab : 'weight';
+  const tabs = [['weight', 'Weight'], ['strength', 'Strength'], ['habits', 'Habits'], ['checkins', 'Check-ins']], cur = tabs.some(t => t[0] === tab) ? tab : 'weight';
   let body;
   if (cur === 'weight') body = html`${weightPanel(S.docs, units())}<button class="btn btn--line wide" data-do="weigh">${icon('plus')} Log a weigh-in</button>`;
   if (cur === 'strength') body = can('train') ? strengthPanel(S.docs, units()) : lockedPanel('train');
+  if (cur === 'habits') body = habitsView();
   if (cur === 'checkins' && !can('checkin')) body = lockedPanel('checkin');
   else if (cur === 'checkins') {
     const list = allDocs('checkin').sort((a, b) => b.id.localeCompare(a.id)), due = checkinDue(), thisWeek = monday(today());

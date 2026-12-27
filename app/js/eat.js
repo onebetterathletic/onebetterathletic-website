@@ -3,6 +3,7 @@
 import { S, getDoc, read, write } from './api.js';
 import { can, dayDoc, lockedPanel, saveDay, units } from './access.js';
 import { adherence, amountOf, cost, eaten, lines, mealById, planFor, scaleStep, shoppingList, streak, upTo } from './food.js';
+import { waterHabit } from './habits.js';
 import { bigPhoto, thumb } from './mealpics.js';
 import { bar, closeSheet, empty, go, keepAwake, on, render, ring, seg, sheet, spark, toast } from './ui.js';
 import { $, addDays, DAYS, dayName, html, icon, LB, monday, nice, niceLong, num, sum, today, toDate, weekOf } from './util.js';
@@ -86,7 +87,7 @@ export function nextMeal(diet, from = '') {
 }
 const list = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
 export function waterCard(diet) {
-  const have = dayDoc().water || 0, goal = +diet?.targets?.water || 3;
+  const have = dayDoc().water || 0, goal = waterHabit() || +diet?.targets?.water || 3;
   return html`<div class="habit"><div>${icon('water')}<b>${have}<small> of ${goal} L</small></b><span>Water</span></div>${bar(have, goal, 'Water')}<div class="habit-btns"><button id="w-less" data-do="water" data-n="-0.25" aria-label="Take off 250 ml" ${have ? '' : 'disabled'}>−</button><button id="w-more" data-do="water" data-n="0.25">+ 250 ml</button></div></div>`;
 }
 function weightCard() {

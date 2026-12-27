@@ -4,7 +4,7 @@
 
 /** Everything a plan can open up. Calum can change which plan gets what in Settings. */
 export const FEATURES = {
-  train: 'Training program', eat: 'Meal plan, recipes and shopping list', checkin: 'Weekly check-in',
+  train: 'Training program', eat: 'Meal plan, recipes and shopping list', habits: 'Habit tracker', checkin: 'Weekly check-in',
   notes: 'Replies to workout notes', whatsapp: 'WhatsApp with Calum', call: 'Weekly video call',
 };
 const WEEKLY = 'once a week, on your check-in';
@@ -15,12 +15,13 @@ export const PLANS = {
     includes: [['eat', 'Calorie and macro targets'], ['eat', 'Meal plan and recipes'], ['eat', 'Weekly shopping list'], ['eat', 'Month-to-month updates to your calories and macros'], ['checkin', 'Weekly check-in, answered by Calum']] },
   performance: { name: 'Athlete Performance', price: { AUD: 259, EUR: 159, USD: 169 }, can: ['train', 'eat', 'checkin', 'notes'], replies: 'within 24 hours on weekdays',
     includes: [['train', 'Season-aware program, updated month to month to adjust to your needs'], ['train', 'A video for every exercise'], ['eat', 'Calorie and macro targets'], ['eat', 'Meal plan, recipes and shopping list'], ['checkin', 'Weekly check-in, answered by Calum'], ['notes', 'Questions about your plan answered in the app']] },
-  elite: { name: '1-on-1 Elite', price: { AUD: 699, EUR: 449, USD: 599 }, can: ['train', 'eat', 'checkin', 'notes', 'whatsapp', 'call'], replies: 'the same day',
-    includes: [['train', 'Program changes whenever you need them'], ['train', 'Form reviews on video'], ['eat', 'Meal plan, recipes and shopping list'], ['checkin', 'Weekly check-in, answered by Calum'], ['notes', 'Replies to your workout notes'], ['whatsapp', 'WhatsApp with Calum'], ['call', 'Weekly 30-minute video call']] },
+  elite: { name: '1-on-1 Elite', price: { AUD: 699, EUR: 449, USD: 599 }, can: ['train', 'eat', 'habits', 'checkin', 'notes', 'whatsapp', 'call'], replies: 'the same day',
+    includes: [['train', 'Program changes whenever you need them'], ['train', 'Form reviews on video'], ['eat', 'Meal plan, recipes and shopping list'], ['habits', 'Daily habits picked for you, ticked off in the app'], ['checkin', 'Weekly check-in, answered by Calum'], ['notes', 'Replies to your workout notes'], ['whatsapp', 'WhatsApp with Calum'], ['call', 'Weekly 30-minute video call']] },
 };
+const FIRST = ['train', 'eat', 'checkin', 'notes', 'whatsapp', 'call']; // everything there was to tick before Settings kept a list of what he'd seen
 /** One client's plan with what it opens up. `shared.plans` holds anything Calum has changed. */
 export function planWith(m, shared) {
-  const key = PLANS[m?.plan] ? m.plan : 'training', base = PLANS[key], set = shared?.plans?.[key] || {}, on = Array.isArray(set.can) ? set.can : base.can;
+  const key = PLANS[m?.plan] ? m.plan : 'training', base = PLANS[key], set = shared?.plans?.[key] || {}, on = Array.isArray(set.can) ? [...set.can, ...base.can.filter(k => !(set.seen || FIRST).includes(k))] : base.can; // something new follows the plan until he's saved his own choice
   const extra = Object.keys(FEATURES).filter(k => on.includes(k) && !base.can.includes(k)).map(k => FEATURES[k]);
   return { ...base, key, can: Object.fromEntries(Object.keys(FEATURES).map(k => [k, on.includes(k)])), replies: set.replies || base.replies,
     includes: [...base.includes.filter(([k]) => on.includes(k)).map(x => x[1]), ...extra] };
@@ -37,12 +38,13 @@ export function planThatHas(feature, now, shared) {
 const KINDS = {
   settings: 'client',    // units
   log: 'client',         // one workout, id = date
-  day: 'client',         // meals, water, sleep, weight, id = date
+  day: 'client',         // meals, water, sleep, weight, habits, id = date
   checkin: 'client',     // weekly check-in, id = the Monday of that week
   ask: 'client',         // asked for something outside their plan, id = the feature
   reply: 'coach',        // coach reply, id = log:<date> or checkin:<date>
   program: 'coach',
   pastprogram: 'coach',  // a program they've moved on from, id = start date and program id
+  habits: 'coach',       // the daily habits he picked, ticked off in their day
   diet: 'coach',         // targets, meals, week, recipes, shopping list
   membership: 'coach',
   profile: 'coach',      // goal, start weight, about them
@@ -230,6 +232,6 @@ async function clientState(store, me, today) {
   const all = mine.filter(d => d.kind === 'photo-added' || (KINDS[d.kind] && KINDS[d.kind] !== 'coach-only'));
   const m = membershipOf(all), locked = lockReason(m, today), { videos = {}, whatsapp = '', billing = '', plans = {} } = await coachShared(store), can = planWith(m, { plans }).can;
   // Locked clients see their membership so they can sort it out, and nothing else. Everyone else gets what their plan covers.
-  const docs = locked ? all.filter(d => ['membership', 'settings'].includes(d.kind)) : all.filter(d => (can.train || !['program', 'pastprogram'].includes(d.kind)) && (can.eat || d.kind !== 'diet'));
+  const docs = locked ? all.filter(d => ['membership', 'settings'].includes(d.kind)) : all.filter(d => (can.train || !['program', 'pastprogram'].includes(d.kind)) && (can.eat || d.kind !== 'diet') && (can.habits || d.kind !== 'habits'));
   return { me: publicUser(me), docs, locked, shared: locked ? { billing, plans } : { videos: can.train ? theirVideos(videos, docs) : {}, whatsapp: can.whatsapp ? whatsapp : '', billing, plans } };
 }
