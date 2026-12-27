@@ -1,5 +1,5 @@
 // Keeps the app opening when there's no signal. Fresh files first, saved copy if the network is slow or gone.
-const CACHE = 'oba-app-v18';
+const CACHE = 'oba-app-v19';
 const SHELL = ['/app/', '/app/app.css', '/app/manifest.webmanifest', '/assets/fonts.css', '/app/img/mark.svg',
   '/assets/fonts/Archivo-normal-100_900-latin.woff2', '/assets/fonts/Barlow-normal-400-latin.woff2', '/assets/fonts/Barlow-normal-500-latin.woff2', '/assets/fonts/Barlow-normal-600-latin.woff2',
   ...['lower', 'upper', 'speed', 'full', 'food'].map(n => `/app/img/${n}.webp`),
@@ -10,7 +10,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   if (!url.pathname.startsWith('/app') && !url.pathname.startsWith('/assets/')) return;
-  // The release number in /app/v/18/js/app.js only gets past the browser's own cache. It's the same file.
+  // The release number in /app/v/19/js/app.js only gets past the browser's own cache. It's the same file.
   const key = e.request.mode === 'navigate' ? '/app/' : url.pathname.replace(/^\/app\/v\/\d+\//, '/app/');
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
