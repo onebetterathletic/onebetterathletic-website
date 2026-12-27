@@ -46,6 +46,7 @@ export const money = (n, cur) => ({ AUD: 'A$', USD: 'US$', EUR: '€' }[cur] || 
 
 const P = {
   today: '<path d="M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z"/>',
+  cal: '<path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8"/>',
   train: '<path d="M3 9.5v5M6 7v10M18 7v10M21 9.5v5M6 12h12"/>',
   eat: '<path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 21v-7M17 14c-2 0-3-1.8-3-5 0-3.5 1.5-6 3-6z"/>',
   progress: '<path d="M4 20V4M4 20h16M8 15l4-5 3 3 5-7"/>',

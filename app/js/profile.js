@@ -3,9 +3,9 @@ import { coachSave } from './api.js';
 import { foundingOff, lockReason, PHOTOS, PLANS } from './core.js';
 import { recipesView, setDiet, shoppingView } from './eat.js';
 import { cost, eaten, planFor, recipeGaps, shoppingList } from './food.js';
-import { SCALE, loadPhotos, logBody, membershipFacts, photosNeeded, quote, silhouette, weightPanel, weights } from './client.js';
+import { SCALE, daysText, loadPhotos, logBody, membershipFacts, myDays, photosNeeded, quote, silhouette, weightPanel, weights } from './client.js';
 import { weekTable } from './library.js';
-import { blocks, clampWeek, completion, currentProgram, doneLogs, exerciseHistory, exercisesOf, lastWeek, logDate, newBests, norm, pastPrograms, programGrid, setAmount, setsDone, strengthGain, upNext, volume, weekNumber, weeksText } from './training.js';
+import { blocks, clampWeek, completion, currentProgram, doneLogs, exerciseHistory, exercisesOf, lastWeek, logDate, newBests, norm, pastPrograms, phaseFor, programGrid, setAmount, setsDone, strengthGain, trainDays, upNext, volume, weekNumber, weeksText } from './training.js';
 import { FEEL } from './workout.js';
 import { chain, closeSheet, empty, lineChart, on, render, seg, sheet, spark, toast, trend } from './ui.js';
 import { addDays, ago, dayName, diffDays, firstName, html, icon, monday, money, nice, num, sum, today, weekOf } from './util.js';
@@ -92,7 +92,7 @@ function program(c, f, which) {
   const d = completion(p, logs), end = p.ended || addDays(monday(p.start), lastWeek(p) * 7 - 1), gain = strengthGain(logs.filter(l => logDate(l) <= end), p.start), key = `${id}:${p.start}`, started = weekNumber(p) >= 1;
   const parts = blocks(p), wk = old ? 1 : clampWeek(p, weekNumber(p)), at = openPhase[key], cur = at != null && parts[at] ? at : Math.max(0, parts.findIndex(x => wk >= x.from && wk <= x.to)), ph = parts[cur] || parts[0], grid = programGrid(p, logs).filter(w => w.week >= ph.from && w.week <= ph.to), mine = p === doc(c, 'program');
   return html`${list.length > 1 ? html`<nav class="progs" aria-label="Programs">${list.map(([k, n, s]) => html`<a href="#/client/${id}/program${k ? '/' + k : ''}" ${(old ? String(past.indexOf(p)) : p === next && p !== now ? 'next' : '') === k ? 'aria-current=page' : ''}><b>${n}</b><small>${s}</small></a>`)}</nav>` : ''}
-    <section class="prog-head"><div><h2>${p.name}</h2><p>${old ? `${nice(p.start)} to ${nice(p.ended, { day: 'numeric', month: 'short', year: 'numeric' })}` : started ? `Week ${d.week} of ${d.weeks}, started ${nice(p.start)}` : `Starts ${nice(p.start, { weekday: 'long', day: 'numeric', month: 'long' })}`}</p></div>
+    <section class="prog-head"><div><h2>${p.name}</h2><p>${old ? `${nice(p.start)} to ${nice(p.ended, { day: 'numeric', month: 'short', year: 'numeric' })}` : started ? `Week ${d.week} of ${d.weeks}, started ${nice(p.start)}` : `Starts ${nice(p.start, { weekday: 'long', day: 'numeric', month: 'long' })}`}${old ? '' : `. Trains ${daysText(trainDays(phaseFor(p, clampWeek(p, weekNumber(p))).days.length, myDays(c.docs)))}`}</p></div>
       ${d.share != null ? html`<dl><div><dt>Sessions done</dt><dd>${d.done}<small> of ${d.due}</small></dd></div><div><dt>Completion</dt><dd>${pct(d.share)}</dd></div>${gain != null ? html`<div><dt>Strength</dt><dd>${signed(gain, 0) || 0}%</dd></div>` : ''}</dl>` : ''}
       ${old ? html`<button class="btn btn--small" data-do="reuseProgram" data-id="${id}" data-i="${which}">Load it again</button>` : html`<button class="btn btn--small btn--glass" data-do="nextProgram" data-id="${id}">Start a different program</button>`}</section>
     ${p.notes?.length ? html`<ul class="tips">${p.notes.map(n => html`<li>${n}</li>`)}</ul>` : ''}

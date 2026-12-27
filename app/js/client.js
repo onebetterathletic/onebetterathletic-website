@@ -3,9 +3,9 @@ import { S, allDocs, call, getDoc, load, save, setLocal } from './api.js';
 import { can, dayDoc, lockedPanel, member, plan, saveDay, units } from './access.js';
 import { foundingOff, PHOTOS, planWith } from './core.js';
 import { eat, mealRow, totals } from './eat.js';
-import { planFor } from './food.js';
+import { adherence, planFor } from './food.js';
 import { activeWorkout, beginWorkout, FEEL } from './workout.js';
-import { allDays, clampWeek, currentProgram, doneLogs, groupKind, groups, lastWeek, logDate, phaseFor, scoreText, sessionMins, setAmount, stepOf, strengthHistory, upNext, weekNumber, weekSessions, weeksOnTrack, nextSession } from './training.js';
+import { allDays, clampWeek, currentProgram, doneLogs, groupKind, groups, lastWeek, logDate, phaseFor, scoreText, sessionMins, setAmount, stepOf, strengthHistory, upNext, weekNumber, weekSessions, weeksOnTrack, trainDays, weekPlan } from './training.js';
 import { bar, chain, closeSheet, empty, go, lineChart, on, render, seg, sheet, spark, toast, trend } from './ui.js';
 import { $, addDays, addMonths, ago, DAYS, dayName, diffDays, firstName, html, icon, LB, monday, money, nice, niceLong, readKg, showKg, sum, today, toDate, weekOf } from './util.js';
 import { watchButton } from './video.js';
@@ -16,12 +16,14 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 
 export function clientTabs() {
   if (S.locked) return [{ id: 'you', label: 'You', icon: 'you' }];
-  return [{ id: 'today', label: 'Today', icon: 'today' }, { id: 'train', label: 'Train', icon: 'train', match: ['day', 'log'], locked: !can('train') }, { id: 'eat', label: 'Eat', icon: 'eat', locked: !can('eat') },
+  return [{ id: 'today', label: 'Home', icon: 'today' }, { id: 'train', label: 'Train', icon: 'train', match: ['day', 'log'], locked: !can('train') }, { id: 'eat', label: 'Eat', icon: 'eat', locked: !can('eat') },
     { id: 'progress', label: 'Progress', icon: 'progress', match: ['checkin'] }, { id: 'you', label: 'You', icon: 'you', match: ['photos'] }];
 }
-export function clientScreen([page, a]) {
+export function clientScreen([page, a, from]) {
   if (S.locked) return you();
-  const screens = { today: todayScreen, train, day: () => dayPreview(a), log: () => logScreen(a), eat: () => eat(a), shopping: () => eat('shopping'), progress: () => progress(a), checkin, you, photos };
+  if ((page || 'today') === 'today' && !['today', 'day', 'log'].includes(lastPage)) pick = null;
+  lastPage = page || 'today';
+  const screens = { today: todayScreen, train, day: () => dayPreview(a, from), log: () => logScreen(a, from), eat: () => eat(a), shopping: () => eat('shopping'), progress: () => progress(a), checkin, you, photos };
   return (screens[page] || todayScreen)();
 }
 const head = (title, sub = '', back = '') => html`<header class="head">${back ? html`<a class="back" href="${back}">${icon('left')} Back</a>` : ''}<h1>${title}</h1>${sub ? html`<p>${sub}</p>` : ''}</header>`;
@@ -30,27 +32,62 @@ const head = (title, sub = '', back = '') => html`<header class="head">${back ? 
 const photoFor = name => /speed|sprint|condition|run|cardio|engine/i.test(name) ? 'speed' : /upper|push|pull|chest|back|shoulder|arm/i.test(name) ? 'upper' : /lower|leg|squat|glute/i.test(name) ? 'lower' : 'full';
 const countOf = day => `${day.exercises.length} ${day.exercises.length === 1 ? 'exercise' : 'exercises'}, about ${sessionMins(day)} min`;
 
-function hero() {
-  const h = new Date().getHours(), prog = program();
-  const hello = `${h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening'}, ${firstName(S.me.name)}`;
-  const top = html`<div class="hero-top"><img src="/app/img/mark.svg" alt="" width="40"><div><b>${hello}</b><span>${niceLong(today())}</span></div></div>`;
-  const wrap = (img, body) => html`<section class="hero"><img class="hero-img" src="/app/img/${img}.webp" alt="">${top}<div class="hero-in">${body}</div></section>`;
-  if (!can('train')) {
-    const diet = getDoc('diet');
-    if (!diet) return wrap('food', html`<h1>Your plan is on its way</h1><p>Calum is putting your meals together. You’ll see them here.</p>`);
-    const meals = planFor(diet, today(), dayDoc()), n = meals.filter(m => m.done).length;
-    return wrap('food', html`<h1>${n === meals.length ? 'All eaten. Good day.' : `Next up: ${meals.find(m => !m.done).slot}`}</h1><p>${n === meals.length ? 'Every meal ticked off.' : meals.find(m => !m.done).meal.name}</p>${chain(n, meals.length, `${n} of ${meals.length} meals eaten`)}<p class="hero-note">${n} of ${meals.length} meals eaten today</p>`);
+/** How many sessions they have a week right now. */
+const perWeek = () => { const P = program(); return P ? Math.min(phaseFor(P, clampWeek(P, weekNumber(P))).days.length, 7) : 0; };
+/* The calendar at the top: this week, or the whole month. `pick` is the day they tapped, for as long as they stay on the home page that day. */
+let pick = null, monthOpen = false, lastPage = '';
+const picked = () => pick && pick.on === today() ? pick.date : today();
+export const myDays = (docs = S.docs) => getDoc('settings', 'main', docs)?.days;
+const week = date => weekPlan(S.docs, date, myDays());
+/** "Mon, Tue, Thu, Fri" or "Mon to Fri". */
+export function daysText(list) {
+  const runs = [];
+  for (const d of list) { const r = runs.at(-1); if (r && r.at(-1) === d - 1) r.push(d); else runs.push([d]); }
+  return runs.flatMap(r => r.length > 2 ? `${DAYS[r[0]]} to ${DAYS[r.at(-1)]}` : r.map(d => DAYS[d])).join(', ');
+}
+function calendar(date) {
+  const first = `${date.slice(0, 8)}01`, last = addDays(addMonths(first, 1), -1), weeks = [];
+  if (monthOpen) for (let m = monday(first); m <= last; m = addDays(m, 7)) weeks.push(m); else weeks.push(monday(date));
+  const diet = !can('train') && getDoc('diet');
+  const cell = x => {
+    const n = toDate(x.date).getDate(), ate = diet && x.date <= today() && adherence(diet, x.date, getDoc('day', x.date)) >= 0.8, done = x.logs.length > 0 || ate, plan = can('train') && x.day;
+    const says = [niceLong(x.date), x.logs.length ? `${x.logs[0].data.name}, done` : ate ? 'meals eaten' : plan ? x.day.name : ''].filter(Boolean).join(', ');
+    return html`<button id="cal-${x.date}" data-do="pickDay" data-date="${x.date}" class="${[x.date === today() ? 'is-today' : '', monthOpen && x.date.slice(0, 7) !== date.slice(0, 7) ? 'is-out' : ''].join(' ')}" aria-pressed="${String(x.date === date)}" aria-label="${says}"><b>${n}</b><i>${done ? icon('check', 'did') : plan ? icon('train') : ''}</i></button>`;
+  };
+  return html`<div class="cal"><div class="cal-top"><button class="cal-month" id="cal-month" data-do="calMonth" aria-expanded="${String(monthOpen)}">${nice(date, { month: 'long', ...(date.slice(0, 4) !== today().slice(0, 4) && { year: 'numeric' }) })}${icon('down')}</button>${date === today() ? '' : html`<button class="cal-now" id="cal-now" data-do="pickDay" data-date="${today()}">Today</button>`}<button class="iconbtn" id="cal-back" data-do="calGo" data-n="-1" aria-label="${monthOpen ? 'Last month' : 'Last week'}">${icon('left')}</button><button class="iconbtn" id="cal-next" data-do="calGo" data-n="1" aria-label="${monthOpen ? 'Next month' : 'Next week'}">${icon('right')}</button></div>
+    <div class="cal-days"><div class="cal-names" aria-hidden="true">${DAYS.map(x => html`<small>${x}</small>`)}</div>${weeks.map(w => html`<div>${week(w).days.map(cell)}</div>`)}</div></div>`;
+}
+const whenText = date => { const n = diffDays(today(), date); return n === 1 ? 'tomorrow' : n < 7 ? nice(date, { weekday: 'long' }) : nice(date, { weekday: 'long', day: 'numeric', month: 'long' }); };
+/** The next planned session after a day, this week or next. */
+function comingUp(date) {
+  for (const w of [week(date), week(addDays(date, 7))]) { const x = w.days.find(d => d.date > date && d.day); if (x) return x; }
+  return null;
+}
+const sessionLink = day => `#/day/${day.id}/home`, logLink = l => `#/log/${l.id}/home`;
+/** The big card under the calendar: what they train on that day. */
+function dayCard(date) {
+  const now = today(), isToday = date === now, prog = program(), w = week(date), x = w.days.find(d => d.date === date), act = isToday && activeWorkout(), eyebrow = isToday ? 'Today’s training' : date > now ? `Training, ${nice(date, { weekday: 'long' })}` : `${nice(date, { weekday: 'long', day: 'numeric', month: 'long' })}`;
+  const card = (img, title, text, { href = '', act: buttons = '', top = eyebrow, week: links = isToday && w.planned } = {}) => { const words = html`<small>${top}${links ? html`<span>${w.done.length} of ${w.planned.length} this week</span>` : ''}</small><h2>${title}</h2>${text ? html`<p>${text}</p>` : ''}`; return html`<section class="tcard"><img src="/app/img/${img}.webp" alt="">${href ? html`<a class="tcard-main" href="${href}">${words}</a>` : html`<div class="tcard-main">${words}</div>`}${buttons}</section>`; };
+  if (act) return card(photoFor(act.name), act.name, ((a, t) => a ? `${a} of ${t} sets done.` : 'You’ve started this one.')(act.exercises.flatMap(e => e.sets).filter(s => s.done).length, act.exercises.flatMap(e => e.sets).length), { href: '#/workout', act: html`<a class="btn wide" href="#/workout">Carry on</a>` });
+  if (x.logs.length) {
+    const l = x.logs[0], next = isToday && comingUp(date);
+    return card(photoFor(l.data.name), l.data.name, `Done in ${l.data.minutes} min.${next ? ` Next up is ${next.day.name}, ${whenText(next.date)}.` : isToday && w.planned && w.done.length >= w.planned.length ? ' That’s every session this week.' : ''}`, { href: logLink(l), top: isToday ? 'Trained today' : eyebrow, act: html`<a class="btn btn--glass wide" href="${logLink(l)}">See what you did</a>` });
   }
-  if (!prog) return wrap('full', html`<h1>Your program is on its way</h1><p>Calum is writing it now. You’ll see your first workout here.</p>`);
-  const act = activeWorkout(), wk = weekSessions(prog, allDocs('log')), next = nextSession(prog, allDocs('log'));
-  const links = html`${chain(wk.done.length, wk.planned.length, `${wk.done.length} of ${wk.planned.length} sessions done this week`)}<p class="hero-note">${wk.done.length} of ${wk.planned.length} sessions done this week</p>`;
-  if (act) return wrap(photoFor(act.name), html`<h1>${act.name}</h1><p>${((a, t) => a ? `${a} of ${t} sets done.` : 'You’ve started this one.')(act.exercises.flatMap(e => e.sets).filter(x => x.done).length, act.exercises.flatMap(e => e.sets).length)}</p><a class="btn wide" href="#/workout">Carry on</a>${links}`);
-  if (weekNumber(prog) < 1) return wrap('full', html`<h1>Starts ${diffDays(today(), prog.start) > 6 ? nice(prog.start) : nice(prog.start, { weekday: 'long' })}</h1><p>${prog.name} begins on ${niceLong(prog.start)}.</p><a class="btn wide" href="#/train">Look through it</a>`);
-  if (weekNumber(prog) > lastWeek(prog)) return wrap('full', html`<h1>Program done</h1><p>That’s all ${lastWeek(prog)} weeks of ${prog.name}. Calum will load your next one here.</p><a class="btn btn--glass wide" href="#/progress/strength">See what you gained</a>`);
-  const didToday = wk.done.find(l => logDate(l) === today());
-  if (!next) return wrap('full', html`<h1>Week done</h1><p>Every session ticked off. Eat, sleep, go again on Monday.</p>${links}`);
-  if (didToday) return wrap(photoFor(next.name), html`<h1>Trained today</h1><p>${didToday.data.name} is done. Next up is ${next.name}.</p><a class="btn btn--glass wide" href="#/day/${next.id}">See what’s next</a>${links}`);
-  return wrap(photoFor(next.name), html`<h1>${next.name}</h1><p>${countOf(next)}</p><button class="btn wide" id="start" data-do="startDay" data-id="${next.id}">Start workout</button>${links}`);
+  if (date < now) return card('full', 'No workout', 'Nothing was logged on this day.');
+  if (!prog) return card('full', 'Your program is on its way', 'Calum is writing it now. You’ll see your first workout here.');
+  if (x.day) return card(photoFor(x.day.name), x.day.name, countOf(x.day), { href: sessionLink(x.day), act: isToday ? html`<button class="btn wide" id="start" data-do="startDay" data-id="${x.day.id}">Start workout</button>` : html`<a class="btn btn--glass wide" href="${sessionLink(x.day)}">Look through it</a>` });
+  if (date < w.P.start) return card('full', `Starts ${diffDays(now, w.P.start) > 6 ? nice(w.P.start) : nice(w.P.start, { weekday: 'long' })}`, `${w.P.name} begins on ${niceLong(w.P.start)}.`, { act: html`<a class="btn wide" href="#/train">Look through it</a>` });
+  if (weekNumber(w.P, date) > lastWeek(w.P)) return isToday ? card('full', 'Program done', `That’s all ${lastWeek(w.P)} weeks of ${w.P.name}. Calum will load your next one here.`, { act: html`<a class="btn btn--glass wide" href="#/progress/strength">See what you gained</a>` }) : card('full', 'Nothing planned yet', 'Calum will load your next program before you get here.');
+  const next = comingUp(date), early = isToday && (w.left[0] || w.days.find(d => d.day)?.day);
+  if (isToday && !early) return card('full', 'Week done', `Every session ticked off.${next ? ` Next up is ${next.day.name}, ${whenText(next.date)}.` : ''}`);
+  return card('full', 'Rest day', isToday && w.left.length ? w.left.length === 1 ? 'One session left this week, if you’re up for it.' : 'You can still fit one in this week, if you’re up for it.' : next ? `Next up is ${next.day.name}, ${isToday || diffDays(date, next.date) > 1 ? whenText(next.date) : 'the day after'}.` : 'Eat, sleep and get ready for the next one.', { act: early ? html`<a class="btn btn--glass wide" href="${sessionLink(early)}">Train today anyway</a>` : '' });
+}
+/** Without training in their plan, the card is about their next meal. */
+function foodCard() {
+  const diet = getDoc('diet'), card = (title, text) => html`<section class="tcard"><img src="/app/img/food.webp" alt=""><div class="tcard-main"><small>Today’s food</small><h2>${title}</h2><p>${text}</p></div></section>`;
+  if (!diet) return card('Your plan is on its way', 'Calum is putting your meals together. You’ll see them here.');
+  const meals = planFor(diet, today(), dayDoc()), next = meals.find(m => !m.done);
+  return next ? card(`Next up: ${next.slot}`, next.meal.name) : card('All eaten. Good day.', 'Every meal ticked off.');
 }
 const lastCheckinWeek = () => { const d = toDate(today()).getDay(); return d === 0 ? monday(today()) : d <= 2 ? addDays(monday(today()), -7) : null; };
 function checkinDue() {
@@ -75,13 +112,14 @@ function notices() {
     add('', 'note', 'Calum replied', reply.data.text, kind === 'log' ? `#/log/${id}` : '#/progress/checkins');
   }
   if (!standalone() && !flag('oba:setup') && matchMedia('(max-width: 800px)').matches) list.push(html`<div class="notice"><button class="notice-main" data-do="install">${icon('plus')}<span><b>Put this on your home screen</b>Then it opens like any other app.</span></button><button class="iconbtn" data-do="hideInstall" aria-label="Hide this">${icon('close')}</button></div>`);
-  return list.length ? html`<section class="notices">${list}</section>` : '';
+  if (program() && !myDays() && weekNumber(program()) <= lastWeek(program())) { list.push(html`<button class="notice" data-do="askDays">${icon('cal')}<span><b>You train ${daysText(trainDays(perWeek()))}</b>Tap to pick different days.</span>${icon('right', 'go')}</button>`); }
+  return list;
 }
 function todayScreen() {
-  const d = dayDoc(), diet = can('eat') && getDoc('diet'), date = today();
+  const d = dayDoc(), diet = can('eat') && getDoc('diet'), date = picked(), isToday = date === today(), h = new Date().getHours(), [first, ...more] = notices(), says = list => list.length ? html`<section class="notices">${list}</section>` : '';
   const lastW = latestWeight(), waterGoal = (diet && diet.targets.water) || 3, w = d.weight ? `${showKg(d.weight, units())} ${units()}` : 'Weigh in';
-  return html`${hero()}<div class="page page--today">${notices()}
-    ${diet ? html`<section><div class="sec-head"><h2>Today’s meals</h2><a href="#/eat/recipes">Recipes</a></div>${totals(diet, date)}<ul class="card list">${planFor(diet, date, d).map(m => mealRow(m, date))}</ul></section>` : ''}
+  return html`<header class="home"><div class="home-in"><div class="home-hi"><h1>${h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening'}, ${firstName(S.me.name)}</h1><img src="/app/img/mark.svg" alt="" width="46"></div>${calendar(date)}${can('train') ? dayCard(date) : isToday ? foodCard() : ''}</div></header><div class="page page--today">${first ? html`<section class="notices ${member().status === 'due' ? '' : 'notices--slim'}">${first}</section>` : ''}
+    ${diet ? html`<section id="food"><div class="sec-head"><h2>${isToday ? 'Today’s food' : `Food, ${nice(date, { weekday: 'long', day: 'numeric', month: 'long' })}`}</h2><a href="#/eat/recipes">Recipes</a></div>${date > today() ? '' : totals(diet, date)}<ul class="card list">${planFor(diet, date, dayDoc(date)).map(m => mealRow(m, date))}</ul></section>` : ''}${says(more)}
     <section><div class="sec-head"><h2>Daily habits</h2></div><div class="habits">
       <div class="habit"><div>${icon('water')}<b>${d.water || 0}<small> of ${waterGoal} L</small></b><span>Water</span></div>${bar(d.water || 0, waterGoal, 'Water')}<div class="habit-btns"><button id="w-less" data-do="water" data-n="-0.25" aria-label="Take off 250 ml" ${d.water ? '' : 'disabled'}>−</button><button id="w-more" data-do="water" data-n="0.25">+ 250 ml</button></div></div>
       <div class="habit"><div>${icon('sleep')}<b>${d.sleep ?? '–'}<small> hours</small></b><span>Sleep last night</span></div>${bar(d.sleep || 0, 8, 'Sleep')}<div class="habit-btns">${d.sleep == null ? html`<button id="s-more" class="only" data-do="sleep" data-n="0">Add hours</button>` : html`<button id="s-less" data-do="sleep" data-n="-0.5" aria-label="Half an hour less">−</button><button id="s-more" data-do="sleep" data-n="0.5" aria-label="Half an hour more">+</button>`}</div></div>
@@ -99,7 +137,7 @@ function train() {
   const date = addDays(monday(prog.start), (w - 1) * 7), wk = weekSessions(prog, logs, date), track = weeksOnTrack(prog, logs), last = lastWeek(prog);
   const over = weekNumber(prog) > last;
   const recent = doneLogs(logs).slice(0, 8);
-  return html`${head(prog.name, over ? 'You’ve finished this program. Calum will load the next one soon.' : `Week ${now} of ${last}`)}<div class="page">
+  return html`${head(prog.name, over ? 'You’ve finished this program. Calum will load the next one soon.' : `Week ${now} of ${last}`)}<div class="page">${over ? '' : html`<button class="daysline" data-do="askDays">${icon('cal')}<span>You train ${daysText(trainDays(ph.days.length, myDays()))}</span><u>Change</u></button>`}
     <div class="weeks" role="group" aria-label="Pick a week">${Array.from({ length: last }, (_, i) => i + 1).map(n => { const s = weekSessions(prog, logs, addDays(monday(prog.start), (n - 1) * 7)); return html`<button id="wk-${n}" class="${s.done.length >= s.planned.length ? 'full' : ''}" aria-pressed="${String(n === w)}" data-do="pickWeek" data-n="${n}"><small>Week</small>${n}${n === now ? html`<i>Now</i>` : ''}</button>`; })}</div>
     <section><div class="sec-head"><h2>${ph.name}</h2><span>${wk.done.length} of ${wk.planned.length} done</span></div>
     <ul class="card list">${ph.days.map((d, i) => { const l = wk.isDone(d); return html`<li><a class="linkrow" href="${l ? `#/log/${l.id}` : `#/day/${d.id}`}"><span class="tick ${l ? 'on' : ''}">${l ? icon('check') : i + 1}</span><span><b>${d.name}</b><span>${l ? `Done ${dayName(logDate(l))}, ${l.data.minutes} min` : countOf(d)}</span></span>${icon('right', 'go')}</a></li>`; })}</ul></section>
@@ -109,12 +147,14 @@ function train() {
 }
 const groupLine = items => { const kind = groupKind(items), step = stepOf(items), many = items.length > 1; return many || step || kind.wod ? html`<small>${[many || kind.wod ? kind.label : '', many && !kind.wod ? 'back to back' : '', step ? `new ${many ? 'round' : 'set'} every ${step} min` : ''].filter(Boolean).join(', ').replace(/^n/, 'N')}</small>` : ''; };
 const exList = day => groups(day).map(g => html`<li class="exgroup">${groupLine(g.items)}${g.items.map(e => html`<div class="exrow"><span><b>${e.name}</b><span>${e.sets}${e.load ? ` · ${e.load}` : ''}</span></span>${watchButton(e)}</div>`)}</li>`);
+/** Where Back goes: the home page when they came from its calendar. */
+const backTo = from => from === 'home' ? ['#/today', 'Home'] : ['#/train', 'Train'];
 const routine = (name, text) => text ? html`<section class="card pad routine"><b>${name}</b><ul>${text.split('\n').map(x => html`<li>${x}</li>`)}</ul></section>` : '';
-function dayPreview(id) {
+function dayPreview(id, from) {
   const prog = program(), up = upNext(S.docs), day = [prog, up].filter(Boolean).flatMap(allDays).find(d => d.id === id);
   if (!day) return train();
   const act = activeWorkout();
-  return html`<section class="hero hero--short"><img class="hero-img" src="/app/img/${photoFor(day.name)}.webp" alt=""><a class="back" href="#/train">${icon('left')} Train</a><div class="hero-in"><h1>${day.name}</h1><p>${countOf(day)}</p></div></section>
+  return html`<section class="hero"><img class="hero-img" src="/app/img/${photoFor(day.name)}.webp" alt=""><a class="back" href="${backTo(from)[0]}">${icon('left')} ${backTo(from)[1]}</a><div class="hero-in"><h1>${day.name}</h1><p>${countOf(day)}</p></div></section>
     <div class="page">${act ? html`<a class="btn wide" href="#/workout">Carry on with ${act.name}</a>` : html`<button class="btn wide" data-do="startDay" data-id="${day.id}">Start workout</button>`}
     ${routine('Warm-up', day.warmup)}<ul class="card list">${exList(day)}</ul>${routine('Cool-down', day.cooldown)}</div>`;
 }
@@ -122,12 +162,12 @@ export function logBody(l, u) {
   return html`${l.data.scores?.length ? html`<ul class="card list">${l.data.scores.map(x => html`<li class="exlog"><b>${x.name}</b><div class="chips"><span><b>${scoreText(x)}</b></span></div></li>`)}</ul>` : ''}<ul class="card list">${l.data.exercises.map(e => { const s = e.sets.filter(x => x.done); return html`<li class="exlog"><b>${e.name}</b><span class="muted">${e.scheme}</span><div class="chips">${s.length ? s.map(x => html`<span>${x.kg ? html`<b>${showKg(x.kg, u)}</b> x ` : ''}${setAmount(x)}</span>`) : html`<span class="skip">Skipped</span>`}</div></li>`; })}</ul>`;
 }
 export const quote = (who, text, coach) => html`<blockquote class="quote ${coach ? 'quote--coach' : ''}"><b>${who}</b><p>${text}</p></blockquote>`;
-function logScreen(id) {
+function logScreen(id, from) {
   const l = allDocs('log').find(x => x.id === id);
   if (!l) return train();
   const r = getDoc('reply', 'log:' + id);
   if (r) markSeen(r, 'log:' + id);
-  return html`${head(l.data.name, `${niceLong(logDate(l))}. ${l.data.minutes} min${l.data.feel ? `, felt ${FEEL[l.data.feel - 1].toLowerCase()}` : ''}`, '#/train')}<div class="page">${l.data.note ? quote('You', l.data.note) : ''}${r ? quote('Calum', r.text, true) : ''}${logBody(l, units())}</div>`;
+  return html`${head(l.data.name, `${niceLong(logDate(l))}. ${l.data.minutes} min${l.data.feel ? `, felt ${FEEL[l.data.feel - 1].toLowerCase()}` : ''}`, backTo(from)[0])}<div class="page">${l.data.note ? quote('You', l.data.note) : ''}${r ? quote('Calum', r.text, true) : ''}${logBody(l, units())}</div>`;
 }
 
 /* ---------- Progress ---------- */
@@ -216,6 +256,7 @@ function you() {
       <li><a class="linkrow" href="/cancel" target="_blank" rel="noopener"><span><b>Cancel my plan</b><span>${f.inMin ? `Runs to at least ${nice(f.minEnd)}` : 'Runs to the end of the month you’ve paid for'}</span></span>${icon('right', 'go')}</a></li></ul>
     ${S.locked ? '' : html`${contact()}<section><div class="sec-head"><h2>Profile</h2></div><ul class="card list">
       ${noPhotos ? '' : html`<li><a class="linkrow" href="#/photos"><span><b>Starting photos</b><span>${missing.length ? `${3 - missing.length} of 3 added` : 'All three added'}</span></span>${missing.length ? html`<em class="pill pill--due">To do</em>` : html`<span class="tick on">${icon('check')}</span>`}${icon('right', 'go')}</a></li>`}
+      ${program() ? html`<li><button class="linkrow" data-do="askDays"><span><b>Training days</b><span>${daysText(trainDays(perWeek(), myDays()))}</span></span>${icon('right', 'go')}</button></li>` : ''}
       <li class="linkrow"><span><b>Weights in</b><span>For lifting and body weight</span></span>${seg([['kg', 'kg'], ['lb', 'lb']], units(), 'setUnits')}</li>
       ${standalone() ? '' : html`<li><button class="linkrow" data-do="install"><span><b>Put this on your home screen</b><span>Then it opens like any other app</span></span>${icon('right', 'go')}</button></li>`}
       ${S.demo ? '' : html`<li><button class="linkrow" data-do="askPassword"><span><b>Change my password</b></span>${icon('right', 'go')}</button></li>`}</ul></section>`}
@@ -263,6 +304,15 @@ let installEvent = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
 on({
   startDay(el) { const day = [currentProgram(S.docs), upNext(S.docs)].filter(Boolean).flatMap(allDays).find(d => d.id === el.dataset.id); beginWorkout(day); },
+  pickDay(el) { pick = { on: today(), date: el.dataset.date }; render(); },
+  calMonth() { monthOpen = !monthOpen; render(); },
+  calGo(el) { const n = +el.dataset.n, d = picked(); pick = { on: today(), date: monthOpen ? (m => m.slice(0, 7) === today().slice(0, 7) ? today() : `${m.slice(0, 8)}01`)(addMonths(d, n)) : (w => weekOf(w).includes(today()) ? today() : w)(addDays(monday(d), n * 7)) }; render(); },
+  askDays() {
+    const n = perWeek(), on = trainDays(n, myDays());
+    sheet('Which days do you train?', html`<form data-submit="saveDays" class="stack"><p class="muted">You have ${n} ${n === 1 ? 'session' : 'sessions'} a week, so pick ${n} ${n === 1 ? 'day' : 'days'}. Miss one and it moves to your next training day.</p><div class="daypick">${DAYS.map((d, i) => html`<label><input type="checkbox" name="day" value="${i}" data-change="countDays" ${on.includes(i) ? 'checked' : ''}><span>${d}</span></label>`)}</div><p class="muted" id="days-left" aria-live="polite"></p><button class="btn">Save my days</button></form>`);
+  },
+  countDays(el) { const f = el.form, n = perWeek(), have = f.querySelectorAll('input:checked').length; $('#days-left').textContent = have === n ? '' : have < n ? `Pick ${n - have} more` : `Take off ${have - n}`; f.querySelector('.btn').disabled = have !== n; },
+  saveDays(f) { save('settings', 'main', { ...getDoc('settings'), days: [...f.querySelectorAll('input:checked')].map(x => +x.value) }); closeSheet(); render(); toast('Your calendar is updated'); },
   pickWeek(el) { viewWeek = +el.dataset.n; render(); },
   progressTab: el => go('#/progress/' + el.dataset.k),
   moreLifts() { allLifts = true; render(); },

@@ -27,14 +27,15 @@ export function totals(diet, date) {
   return html`<div class="totals">${one('Calories', t.kcal, g.kcal, '')}${one('Protein', t.p, g.p, ' g')}</div>`;
 }
 const mealText = m => html`<small>${m.slot}</small><b>${m.meal.name}</b><span>${m.meal.kcal} kcal · ${m.meal.p} g protein</span>`;
-export const mealRow = (m, date) => html`<li class="meal ${m.done ? 'is-done' : ''}"><button class="tickbtn ${m.done ? 'on' : ''}" id="ml-${m.slot}" data-do="tickMeal" data-date="${date}" data-slot="${m.slot}" aria-pressed="${String(m.done)}" aria-label="${m.slot}, ${m.meal.name}, eaten">${icon('check')}</button>
+/** One meal of the day. It gets a tick to press once the day is here. */
+export const mealRow = (m, date) => date > today() ? html`<li class="meal"><button class="meal-main" data-do="openMeal" data-date="${date}" data-slot="${m.slot}">${mealText(m)}</button>${icon('right', 'go')}</li>` : html`<li class="meal ${m.done ? 'is-done' : ''}"><button class="tickbtn ${m.done ? 'on' : ''}" id="ml-${m.slot}" data-do="tickMeal" data-date="${date}" data-slot="${m.slot}" aria-pressed="${String(m.done)}" aria-label="${m.slot}, ${m.meal.name}, eaten">${icon('check')}</button>
   <button class="meal-main" data-do="openMeal" data-date="${date}" data-slot="${m.slot}">${mealText(m)}</button>${icon('right', 'go')}</li>`;
 function dayView(diet, date) {
   const d = dayDoc(date), t = eaten(diet, date, d), future = date > today();
   return html`<div class="days" role="group" aria-label="Pick a day">${weekOf(date).map(x => { const n = x <= today() ? adherence(diet, x, getDoc('day', x)) : 0; return html`<a href="#/eat/${x}" id="ed-${x}" ${x === date ? 'aria-current=date' : ''} class="${n >= 0.8 ? 'full' : n > 0 ? 'part' : ''}"><small>${dayName(x)}</small><b>${toDate(x).getDate()}</b><i></i></a>`; })}</div>
     <section>${totals(diet, date)}<p class="macros">Carbs ${Math.round(t.c)} of ${diet.targets.c || '–'} g<span>Fat ${Math.round(t.f)} of ${diet.targets.f || '–'} g</span></p>
     <div class="sec-head"><h2>${date === today() ? 'Today’s meals' : niceLong(date)}</h2></div>
-    <ul class="card list">${planFor(diet, date, d).map(m => future ? html`<li class="meal"><button class="meal-main" data-do="openMeal" data-date="${date}" data-slot="${m.slot}">${mealText(m)}</button>${icon('right', 'go')}</li>` : mealRow(m, date))}
+    <ul class="card list">${planFor(diet, date, d).map(m => mealRow(m, date))}
     ${(d.extras || []).map((x, i) => html`<li class="meal is-done"><span class="tick on">${icon('check')}</span><span class="meal-main"><small>Extra</small><b>${x.name}</b><span>${x.kcal} kcal · ${x.p} g protein</span></span><button class="iconbtn" data-do="dropExtra" data-date="${date}" data-i="${i}" aria-label="Remove ${x.name}">${icon('close')}</button></li>`)}</ul>
     <p class="muted small">Tap a meal for the recipe, or to swap it for something else.</p>${future ? '' : html`<button class="btn btn--line wide" data-do="addExtra" data-date="${date}">${icon('plus')} Ate something else</button>`}</section>`;
 }
