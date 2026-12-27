@@ -1,5 +1,5 @@
 // Moving blocks of weeks in and out of a client's program, and edits that reach every week of a block.
-import { blocks, isCore, lastWeek, norm, plainName, weeksText } from './training.js';
+import { blocks, groups, isCore, lastWeek, norm, ownWords, parseSets, plainName, spotWords, weeksText } from './training.js';
 import { clone, uid } from './util.js';
 
 /* ---------- Blocks in a client's program ---------- */
@@ -39,19 +39,30 @@ export function twinAt(day, list, i) {
   let seen = -1;
   return list.findIndex(e => norm(e.name) === k && ++seen === n);
 }
-const SPOT = /^(?:(?:as many rounds|\d+ sec on)[^.]*(?:\.\s*|$)|New set every \d+ min(?:\.\s*|$))/i;
-const spotWords = e => (e.note || '').match(SPOT)?.[0].trim() || '', ownWords = e => (e.note || '').replace(SPOT, '').trim();
-const joined = (spot, own) => [spot && own && !spot.endsWith('.') ? spot + '.' : spot, own].filter(Boolean).join(' ');
+export const joined = (spot, own) => [spot && own && !spot.endsWith('.') ? spot + '.' : spot, own].filter(Boolean).join(' ');
+/** How long one round takes: about 45 seconds each, or the time that's written down. */
+const workOf = items => items.reduce((n, e) => { const [s] = parseSets(e.sets); return n + Math.max(45, (s.secs || 0) * (/ each$/.test(s.target) ? 2 : 1)); }, 0);
+/** Sets the timing for a whole letter group: a new set every so many minutes, or a plain rest in seconds. */
+export function setTiming(day, i, { every = 0, rest = 0 }) {
+  const { items } = groups(day).find(g => g.items.includes(day.exercises[i])), [first] = items;
+  first.note = joined(every ? `New set every ${every} min.` : '', ownWords(first.note));
+  for (const e of items) e.rest = every ? Math.max(45, every * 60 - workOf(items)) : rest;
+}
+/** A saved block without the sessions he left out, in every week. */
+export function withoutDays(P, out) {
+  const [first] = P.phases, gone = out.map(i => first.days[i]);
+  return { ...P, phases: P.phases.map(ph => { const drop = gone.map(d => twinDay(first, ph, d)); return { ...ph, days: ph.days.filter(d => !drop.includes(d)) }; }) };
+}
 /** Moves one exercise. The letter, the rest, "New set every 3 min" and "As many rounds as you can" belong to the spot, so A1 stays A1 whoever is in it. Its own cue and swap go with it. */
 export function place(list, from, to) {
-  const spots = list.map(e => [e.tag, e.rest, spotWords(e)]);
+  const spots = list.map(e => [e.tag, e.rest, spotWords(e.note)]);
   list.splice(to, 0, ...list.splice(from, 1));
-  list.forEach((e, i) => { const [tag, rest, words] = spots[i]; e.note = joined(words, ownWords(e)); e.tag = tag; e.rest = rest; });
+  list.forEach((e, i) => { const [tag, rest, words] = spots[i]; e.note = joined(words, ownWords(e.note)); e.tag = tag; e.rest = rest; });
 }
 /** Takes one exercise out. The next one in its group keeps the timing going. */
 export function takeOut(list, i) {
-  const [gone] = list.splice(i, 1), next = list[i], words = spotWords(gone);
-  if (words && next && next.tag[0] === gone.tag[0] && isCore(next) === isCore(gone) && !spotWords(next)) next.note = joined(words, ownWords(next));
+  const [gone] = list.splice(i, 1), next = list[i], words = spotWords(gone.note);
+  if (words && next && next.tag[0] === gone.tag[0] && isCore(next) === isCore(gone) && !spotWords(next.note)) next.note = joined(words, ownWords(next.note));
   reletter(list);
 }
 /** Core stays last, so nothing can cross into it or out of it. */

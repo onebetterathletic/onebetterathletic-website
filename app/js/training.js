@@ -72,11 +72,53 @@ export function groups(day) {
   return res;
 }
 
-/** How to run exercises that share a letter. */
+/** The words at the start of a note that belong to the spot, not to the exercise: "New set every 4 min.", "EMOM for 12 min, one exercise each minute.", "3 rounds for time, 12 min cap." */
+export const SPOT = /^(?:optional finisher\. ?)?(?:(?:as many rounds|\d+ sec on|EMOM\b|new set every \d|(?:[\d-]+ (?:rounds? )?)?for time\b)[^.]*(?:\.\s*|$))?/i;
+export const spotWords = note => (note || '').match(SPOT)[0].trim();
+export const ownWords = note => (note || '').replace(SPOT, '').trim();
+/** Minutes from the start of one set to the start of the next. */
+export const stepOf = items => +(items[0]?.note?.match(/^new set every (\d+) min\b/i)?.[1] || 0);
+const plannedSets = e => Array.isArray(e.sets) ? e.sets : parseSets(e.sets);
+/** How many rounds a group has. A drop set runs straight on from the set before it, so it isn't a round. */
+export const roundsOf = items => Math.max(1, ...items.map(e => plannedSets(e).filter(s => s.type !== 'drop').length));
+
+/** How to run exercises that share a letter. `wod` groups go by one clock: rounds in a time, every minute, or for time. */
 export function groupKind(items) {
-  const mins = items[0].note?.match(/as many rounds as you can(?: in (\d+) min)?/i);
-  if (mins) return { label: mins[0], amrap: true, mins: +mins[1] || 0 };
+  const note = items[0].note || '', optional = /^optional finisher/i.test(note), say = s => optional ? `Optional finisher: ${s.replace(/^[AF]/, c => c.toLowerCase())}` : s;
+  const amrap = note.match(/as many rounds as you can(?: in (\d+) min)?/i);
+  if (amrap) return { label: say(amrap[0]), wod: 'amrap', amrap: true, optional, mins: +amrap[1] || 0 };
+  const emom = note.match(/\bEMOM\b(?: for (\d+) min)?/i);
+  if (emom) { const mins = +emom[1] || roundsOf(items), turns = /one exercise each minute/i.test(note); return { label: say(`EMOM, ${mins} min`), wod: 'emom', turns, optional, mins }; }
+  const time = note.match(/(?:^|\. )((\d+) rounds? |[\d-]+ )?for time\b(?:, (\d+) min cap)?/i);
+  if (time) return { label: say(`${time[1] || ''}For time`.replace(/ For/, ' for') + (time[3] ? `, ${time[3]} min cap` : '')), wod: 'time', rounds: +time[2] || 1, optional, mins: +time[3] || 0 };
   return { label: /^core$/i.test(items[0].tag) ? 'Core circuit' : items.length === 2 ? 'Superset' : 'Circuit' };
+}
+
+/** A timed workout they've done before is the same one when it has the same exercises and the same clock. */
+export const wodKey = g => norm(g.kind.label + g.items.map(e => e.name).join(' '));
+const pad2 = n => String(n).padStart(2, '0');
+/** "5 rounds + 12 reps" or "8:42". */
+export const scoreText = x => x.wod === 'amrap' ? `${x.a} ${x.a === 1 ? 'round' : 'rounds'}${x.b ? ` + ${x.b} ${x.b === 1 ? 'rep' : 'reps'}` : ''}` : x.capped ? `Time cap, ${x.a}:${pad2(x.b)}` : `${x.a}:${pad2(x.b)}`;
+export function lastScore(logs, key, before) { for (const l of doneLogs(logs)) if (!before || logDate(l) < before) { const hit = l.data.scores?.find(x => x.key === key); if (hit) return hit; } return null; }
+
+/** Calum's clock. A lift with "New set every 4 min" takes sets x 4 min, then there are 2 min to the next one, or 4 min before core or a timed workout. */
+export const GAP = 2, BIG_GAP = 4;
+export function timeline(day) {
+  const list = groups(day).map(g => { const kind = groupKind(g.items), step = kind.wod ? 0 : stepOf(g.items), rounds = roundsOf(g.items); return { ...g, kind, step, rounds, core: isCore(g.items[0]), mins: kind.wod ? kind.mins : step * rounds, at: null, end: null, gap: 0 }; });
+  let clock = 0;
+  list.forEach((g, i) => {
+    const next = list[i + 1];
+    g.gap = next && (g.step || g.kind.wod) ? next.core || next.kind.wod ? BIG_GAP : GAP : 0;
+    g.at = clock;
+    g.end = clock === null || !g.mins ? null : clock + g.mins;
+    clock = g.end === null ? null : g.end + g.gap;
+  });
+  return list.some(g => g.step || g.kind.mins) ? list : list.map(g => ({ ...g, at: null })); // a program without his timing has no start times
+}
+/** About how long a session takes, warm-up included. It goes by the clock where there is one. */
+export function sessionMins(day) {
+  const guess = g => g.rounds * (sum(g.items.map(e => Math.max(g.core ? 30 : 45, plannedSets(e)[0].secs || 0))) + Math.max(...g.items.map(e => e.rest || 0))) / 60;
+  return Math.round((8 + sum(timeline(day).map(g => (g.mins || guess(g)) + g.gap))) / 5) * 5;
 }
 
 export const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');

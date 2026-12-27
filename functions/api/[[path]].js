@@ -230,7 +230,7 @@ async function route(request, env) {
 
   const token = readCookie(request);
   const th = token && await sha(token);
-  const me = th && row(await db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?').bind(th, Date.now()).first());
+  const found = th && await db.prepare('SELECT u.*, s.expires FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?').bind(th, Date.now()).first(), me = found && row(found);
   if (!me || me.status === 'archived') throw new ApiError(401, 'Please sign in.');
 
   if (method === 'POST' && path === '/logout') {
@@ -271,5 +271,8 @@ async function route(request, env) {
   if (method === 'GET' && path === '/state' && me.lastSeen !== today) {
     await db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').bind(today, me.id).run();
   }
-  return json(await handle(d1Store(db), me, method, path, body, today));
+  // Opening the app starts their 60 days again, so nobody who uses it has to sign in twice. Once a day is enough.
+  const until = Date.now() + SESSION_DAYS * 864e5, renew = method === 'GET' && path === '/state' && found.expires < until - 864e5;
+  if (renew) await db.prepare('UPDATE sessions SET expires = ? WHERE token_hash = ?').bind(until, th).run();
+  return json(await handle(d1Store(db), me, method, path, body, today), 200, renew ? { 'set-cookie': cookie(token, SESSION_DAYS * 86400) } : {});
 }
