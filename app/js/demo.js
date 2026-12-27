@@ -6,7 +6,7 @@ import { summary } from './pack.js';
 import { cuttingDiet, cuttingProgram } from './sample.js';
 import { norm, parseSets, phaseFor } from './training.js';
 
-const KEY = 'oba:demo7';
+const KEY = 'oba:demo8';
 let mem = null;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* keep going in memory */ } };
 function data() {
@@ -32,6 +32,7 @@ const store = {
   doc: async (o, k, i) => clone((data().docs[o] || []).find(d => d.kind === k && d.id === i) || null),
   templates: async o => (data().docs[o] || []).filter(d => d.kind === 'template').map(d => ({ kind: d.kind, id: d.id, data: clone(summary(d.data)) })),
   diets: async o => (data().docs[o] || []).filter(d => d.kind === 'dietplan').map(d => ({ kind: d.kind, id: d.id, data: clone(dietSummary(d.data)) })),
+  meals: async o => (data().docs[o] || []).filter(d => d.kind === 'meal').map(d => ({ kind: d.kind, id: d.id, data: clone(d.data) })),
   async put(o, kind, id, value) {
     const list = data().docs[o] ||= [];
     const d = list.find(x => x.kind === kind && x.id === id);
@@ -130,7 +131,7 @@ function seed() {
     { id: 'leo', role: 'client', name: 'Leo Marsh', email: 'leo@example.com', status: 'active', joined: addDays(start, -28), lastSeen: t },
     { id: 'nina', role: 'client', name: 'Nina Park', email: 'nina@example.com', status: 'active', joined: t, lastSeen: t },
   ];
-  const docs = { coach: [...demoLibrary(), { kind: 'dietplan', id: 'cut2300', data: { ...cuttingDiet(), about: 'Men losing fat on early starts' } }, { kind: 'shared', id: 'main', data: { whatsapp: '', billing: '', videos: demoVideos().videos, plans: {} } }, { kind: 'shared', id: 'options', data: demoVideos().options }] };
+  const docs = { coach: [...demoLibrary(), { kind: 'dietplan', id: 'cut2300', data: { ...cuttingDiet(), about: 'Men losing fat on early starts', group: 'Lose fat' } }, ...cuttingDiet().meals.map(({ id, slot, ...m }) => ({ kind: 'meal', id, data: { ...m, kind: 'Your own' } })), { kind: 'shared', id: 'main', data: { whatsapp: '', billing: '', videos: demoVideos().videos, plans: {} } }, { kind: 'shared', id: 'options', data: demoVideos().options }] };
   const person = (id, o) => {
     const r = rng(o.seed), list = docs[id] = [];
     const put = (kind, i, value) => list.push({ kind, id: i, data: value });
@@ -146,6 +147,7 @@ function seed() {
     if (diet) put('diet', 'main', diet);
     if (o.habits) put('habits', 'main', { list: o.habits.map(({ kept, ...h }) => h) });
     if (o.fresh) return;
+    if (diet) put('settings', 'main', { cook: { style: 'twice', days: [2, 6], people: 1 } });
     const first = o.earlier || start, weeks = Math.round((toDate(start) - toDate(first)) / 6048e5) + 4, slots = [[0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4]];
     for (let w = 0; w <= weeks; w++) {
       const week = weekOf(addDays(first, w * 7)), left = weeks - w, P = before && week[0] < start ? before : program;

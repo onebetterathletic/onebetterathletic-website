@@ -3,6 +3,8 @@ import { coachSave } from './api.js';
 import { foundingOff, lockReason, PHOTOS, PLANS } from './core.js';
 import { recipesView, setDiet, shoppingView } from './eat.js';
 import { cost, eaten, planFor, recipeGaps, shoppingList } from './food.js';
+import { guide } from './guide.js';
+import { cookFor } from './prep.js';
 import { habitsTab } from './habitplan.js';
 import { SCALE, daysText, loadPhotos, logBody, membershipFacts, myDays, photosNeeded, quote, silhouette } from './client.js';
 import { weekTable } from './library.js';
@@ -161,12 +163,12 @@ function workouts(c) {
 let foodTab = 'eaten', foodWeek = 0;
 function food(c, f) {
   const d = f.diet, id = c.user.id;
-  if (!d) return html`${empty('No meal plan yet', 'Load your starter plan, paste one from Google Sheets, or copy another client’s.')}<a class="btn wide-sm" href="#/diet/${id}">Add a meal plan</a>`;
+  if (!d) return html`${empty('No meal plan yet', 'Load your starter plan, paste one from Google Sheets, or copy another client’s.')}<a class="btn wide-sm" href="#/diet/${id}">Add a meal plan</a>${guide(c)}`;
   const gaps = d.meals.filter(m => recipeGaps(m).length);
   const views = { eaten: () => eatenTable(c, d), week: () => weekTable(d), recipes: () => html`${gaps.length ? html`<div class="notice notice--gold">${icon('note')}<span><b>${gaps.length} ${gaps.length === 1 ? 'recipe needs' : 'recipes need'} a look</b>${gaps.map(m => m.name).join(', ')}. Open the meal plan to see what’s missing.</span></div>` : ''}<div class="recipe-cols">${recipesView(d)}</div>`, shopping: () => html`<div class="shop-cols">${shoppingView(d)}</div>` };
-  return html`<section class="prog-head"><div><h2>${d.name || 'Meal plan'}</h2><p>${d.meals.length} meals, ${shoppingList(d).groups.flatMap(g => g.items).length} things on the weekly shop${cost(shoppingList(d).groups.flatMap(g => g.items)) ? `, about $${cost(shoppingList(d).groups.flatMap(g => g.items)).toFixed(0)} a week` : ''}</p></div>
+  return html`<section class="prog-head"><div><h2>${d.name || 'Meal plan'}</h2><p>${cookFor(c.docs) ? `Cooks ${cookFor(c.docs)[0].toLowerCase()}${cookFor(c.docs).slice(1)}. ` : ''}${d.meals.length} meals, ${shoppingList(d).groups.flatMap(g => g.items).length} things on the weekly shop${cost(shoppingList(d).groups.flatMap(g => g.items)) ? `, about $${cost(shoppingList(d).groups.flatMap(g => g.items)).toFixed(0)} a week` : ''}</p></div>
       <dl>${[['Calories', d.targets.kcal, ''], ['Protein', d.targets.p, ' g'], ['Carbs', d.targets.c, ' g'], ['Fat', d.targets.f, ' g']].filter(x => x[1]).map(([l, v, u]) => html`<div><dt>${l}</dt><dd>${Number(v).toLocaleString('en-GB')}<small>${u}</small></dd></div>`)}</dl><a class="btn btn--small" href="#/diet/${id}">${icon('edit')} Edit</a></section>
-    ${seg([['eaten', 'What they’ve eaten'], ['week', 'Meal plan'], ['recipes', 'Recipes'], ['shopping', 'Shopping list']], foodTab, 'foodTab')}${views[foodTab]()}`;
+    ${seg([['eaten', 'What they’ve eaten'], ['week', 'Meal plan'], ['recipes', 'Recipes'], ['shopping', 'Shopping list']], foodTab, 'foodTab')}${views[foodTab]()}${foodTab === 'eaten' ? guide(c) : ''}`;
 }
 function eatenTable(c, d) {
   const from = addDays(monday(today()), foodWeek * 7), days = weekOf(from).filter(x => x <= today()), first = docs(c, 'day').map(x => x.id).sort()[0] || today();

@@ -51,9 +51,10 @@ const KINDS = {
   private: 'coach-only', // coach's own notes, never sent to the client
   template: 'coach-only',
   dietplan: 'coach-only', // a saved meal plan he can load for any client
+  meal: 'coach-only',    // one of his recipes, to put in any plan
   shared: 'coach-only',  // exercise videos, WhatsApp number, billing link: one copy, every client reads it
 };
-const OWN = ['template', 'dietplan', 'shared']; // kept on the coach's own record
+const OWN = ['template', 'dietplan', 'meal', 'shared']; // kept on the coach's own record
 /** Starting photos every client adds before their program begins. Stored apart from everything else and only sent one at a time. */
 export const PHOTOS = ['front', 'side', 'back'];
 const PHOTO = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -98,7 +99,7 @@ function daysAgo(today, n) {
 }
 
 /**
- * store: { bills() (what Stripe last told us, one per customer), users(), user(id), saveUser(u), removeUser(id), docs(ownerId, from) (everything except photo images; with `from`, only workouts and days since that date), doc(ownerId, kind, id), templates(ownerId) (saved programs: name, weeks, days a week, exercise names and where they sit in the library), diets(ownerId) (saved meal plans: name, targets and number of meals), put(ownerId, kind, id, data), del(ownerId, kind, id) }
+ * store: { bills() (what Stripe last told us, one per customer), users(), user(id), saveUser(u), removeUser(id), docs(ownerId, from) (everything except photo images; with `from`, only workouts and days since that date), doc(ownerId, kind, id), templates(ownerId) (saved programs: name, weeks, days a week, exercise names and where they sit in the library), meals(ownerId) (saved recipes), diets(ownerId) (saved meal plans: name, targets and number of meals), put(ownerId, kind, id, data), del(ownerId, kind, id) }
  * me: the signed-in user record
  */
 export async function handle(store, me, method, path, body, today) {
@@ -124,6 +125,11 @@ export async function handle(store, me, method, path, body, today) {
     const d = await store.doc(me.id, root, a);
     if (!d) fail(404, `That ${root === 'template' ? 'program' : 'meal plan'} isn’t there any more.`);
     return root === 'template' ? { program: d.data } : { diet: d.data };
+  }
+  // His recipes, all at once, for the Meals page.
+  if (method === 'GET' && root === 'meals') {
+    if (!coach) fail(403, 'Coach only.');
+    return { meals: await store.meals(me.id) };
   }
   // Other videos to pick from on the Videos page.
   if (method === 'GET' && root === 'options') {
@@ -191,7 +197,7 @@ export async function handle(store, me, method, path, body, today) {
     }
   }
 
-  if (method === 'DELETE' && (root === 'template' || root === 'dietplan')) {
+  if (method === 'DELETE' && ['template', 'dietplan', 'meal'].includes(root)) {
     if (!coach) fail(403, 'Coach only.');
     await store.del(me.id, root, a);
     return { ok: true };

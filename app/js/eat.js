@@ -5,21 +5,23 @@ import { can, dayDoc, lockedPanel, saveDay, units } from './access.js';
 import { adherence, amountOf, cost, eaten, lines, mealById, planFor, scaleStep, shoppingList, streak, upTo } from './food.js';
 import { waterHabit } from './habits.js';
 import { bigPhoto, thumb } from './mealpics.js';
+import { cookNotice, cookSetup, prepView } from './prep.js';
 import { bar, closeSheet, empty, go, keepAwake, on, render, ring, seg, sheet, spark, toast } from './ui.js';
 import { $, addDays, DAYS, dayName, html, icon, LB, monday, nice, niceLong, num, sum, today, toDate, weekOf } from './util.js';
 import { lately, weightPanel, weights } from './weight.js';
 
-const TABS = [['today', 'Today'], ['recipes', 'Recipes'], ['shopping', 'Shopping'], ['plan', 'My plan']];
+const TABS = [['today', 'Today'], ['prep', 'Meal prep'], ['recipes', 'Recipes'], ['shopping', 'Shopping'], ['plan', 'Plan']];
 const isDate = a => /^\d{4}-\d\d-\d\d$/.test(a || '');
 const n0 = n => Math.round(n).toLocaleString('en-GB');
 const page = (cur, body, top = '') => html`<header class="home home--eat"><div class="home-in"><div class="home-hi"><h1>Eat</h1>${pill()}</div>${seg(TABS, cur, 'eatTab')}${top}</div></header><div class="page">${body}</div>`;
 const pill = () => { const n = streak(getDoc('diet'), today(), d => getDoc('day', d)); return n > 1 ? html`<span class="run">${icon('check')} ${n} days in a row</span>` : ''; };
 
-export function eat(a) {
+export function eat(a, b) {
   if (!can('eat')) return html`<header class="head"><h1>Eat</h1></header><div class="page">${lockedPanel('eat')}</div>`;
   const diet = getDoc('diet');
   if (a === 'weight') return html`<header class="head"><a class="back" href="#/eat">${icon('left')} Eat</a><h1>Weight trend</h1></header><div class="page">${weightPanel(S.docs, units())}<button class="btn wide" data-do="weigh">${icon('plus')} Log a weigh-in</button></div>`;
   if (!diet) return html`<header class="head"><h1>Eat</h1></header><div class="page">${empty('Your meal plan is on its way', 'Calum is putting it together. It will show up here as soon as it’s ready.')}</div>`;
+  if (a === 'prep') return page(a, prepView(diet, { on: isDate(b) ? b : '' }));
   if (a === 'recipes') return page(a, recipesView(diet));
   if (a === 'shopping') return page(a, shoppingView(diet, true));
   if (a === 'plan') return page(a, planView(diet));
@@ -97,7 +99,7 @@ function weightCard() {
 }
 function dayView(diet, date) {
   const d = dayDoc(date), isToday = date === today(), at = isToday && nowAt(diet), miss = at ? at.behind : [];
-  return html`${isToday ? nextMeal(diet) : ''}
+  return html`${isToday ? cookNotice(diet) : ''}${isToday ? nextMeal(diet) : ''}
     ${miss.length ? html`<section class="notice had"><span><b>Did you have ${list(miss.map(m => low(m.slot)))}?</b></span><button class="btn btn--small" data-do="hadThem">${miss.length > 1 ? `Tick ${miss.length === 2 ? 'both' : `all ${miss.length}`}` : 'Yes, tick it'}</button></section>` : ''}
     ${isToday ? html`<section class="habits">${weightCard()}${waterCard(diet)}</section>` : ''}
     <section><div class="sec-head"><h2>${isToday ? 'Today’s meals' : niceLong(date)}</h2>${isToday ? html`<span>${at.done} of ${at.meals.length} eaten</span>` : html`<a href="#/eat">Back to today</a>`}</div>
@@ -114,8 +116,9 @@ let cook = { id: '', people: 1, days: 1, ing: new Set(), step: new Set() };
 const PEOPLE = 6, WEEK = 7;
 function startCooking(m) {
   if (cook.id === m.id && cook.on === today()) return;
-  cook = { id: m.id, on: today(), people: Math.min(PEOPLE, Math.max(1, +read('oba:people', 1) || 1)), days: 1, ing: new Set(), step: new Set() };
+  cook = { id: m.id, on: today(), people: Math.min(PEOPLE, Math.max(1, +read('oba:people', 0) || cookSetup()?.people || 1)), days: 1, ing: new Set(), step: new Set() };
 }
+let prepDay = ''; // the cook day they were looking at, so Back returns to it
 const serves = () => cook.people * cook.days;
 const count = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
 /** How long it keeps, in the words that fit the days they're cooking for. */
@@ -136,8 +139,14 @@ function cookFor(m) {
 const tickRow = (kind, i, body) => html`<li><label class="shop"><input type="checkbox" data-change="cooked" data-k="${kind}" data-i="${i}" ${cook[kind].has(i) ? 'checked' : ''}>${body}</label></li>`;
 const ingredients = m => html`<div class="sec-head"><h2>Ingredients</h2><span>For ${count(serves(), 'serve')}</span></div>
   <ul class="card list ing">${lines(m.ingredients).map((l, i) => { const x = amountOf(l, serves()); return tickRow('ing', i, html`<span class="tick">${icon('check')}</span><span class="shop-main"><b>${x.name}</b>${x.more ? html`<small>${x.more}</small>` : ''}</span><span class="price">${x.amount}</span>`); })}</ul>`;
+/** What goes in at a step, with the amounts, the first time each thing is used. */
+function goesIn(m, i) {
+  if (!Array.isArray(m.uses?.[i])) return '';
+  const all = lines(m.ingredients), before = new Set(m.uses.slice(0, i).flat()), now = [...new Set(m.uses[i])].filter(k => all[k] && !before.has(k)).map(k => amountOf(all[k], serves())).filter(x => x.amount);
+  return now.length ? html`<small class="goes">${now.map(x => html`<span>${x.amount} ${low(x.name.split(',')[0][0])}${x.name.split(',')[0].slice(1)}</span>`)}</small>` : '';
+}
 const method = m => html`<div class="sec-head"><h2>Step by step</h2></div>${serves() >= 4 && m.cookMins ? html`<p class="muted">Cooking ${serves()} serves? Use a second pan or tray, cook the meat in lots so it browns, and allow a bit longer.</p>` : ''}
-  <ol class="card list steps-tick">${lines(m.method).map((x, i) => tickRow('step', i, html`<span class="tick"><i>${i + 1}</i>${icon('check')}</span><span class="shop-main">${scaleStep(x.replace(/^\d+[.)]\s*/, ''), serves())}</span>`))}</ol>`;
+  <ol class="card list steps-tick">${lines(m.method).map((x, i) => tickRow('step', i, html`<span class="tick"><i>${i + 1}</i>${icon('check')}</span><span class="shop-main">${scaleStep(x.replace(/^\d+[.)]\s*/, ''), serves(), m.ingredients)}${goesIn(m, i)}</span>`))}</ol>`;
 /** Everything under the photo. The three parts that change with the serves have their own box. */
 export function recipe(m) {
   startCooking(m);
@@ -153,7 +162,7 @@ export function mealScreen([, id, date, slot, from]) {
   const diet = can('eat') && getDoc('diet'), m = diet && mealById(diet, id);
   if (!m) return eat();
   const p = isDate(date) && planFor(diet, date, dayDoc(date)).find(x => x.slot === slot), here = p && p.meal.id === id, others = p ? diet.meals.filter(x => x.slot === slot && x.id !== id) : [];
-  const [to, label] = from === 'home' ? ['#/today', 'Home'] : from === 'plan' ? ['#/eat/plan', 'My plan'] : p ? [`#/eat${date === today() ? '' : '/' + date}`, 'Eat'] : ['#/eat/recipes', 'Recipes'];
+  const [to, label] = from === 'home' ? ['#/today', 'Home'] : from === 'plan' ? ['#/eat/plan', 'Plan'] : from === 'prep' ? [`#/eat/prep${prepDay ? '/' + prepDay : ''}`, 'Meal prep'] : p ? [`#/eat${date === today() ? '' : '/' + date}`, 'Eat'] : ['#/eat/recipes', 'Recipes'];
   return html`<section class="hero hero--meal"><img class="hero-img" src="${bigPhoto(m)}" alt=""><a class="back" href="${to}" id="meal-back">${icon('left')} ${label}</a><div class="hero-in"><small>${p ? `${slot}${date === today() ? '' : `, ${nice(date, { weekday: 'long' })}`}` : m.slot}</small><h1>${m.name}</h1></div></section>
     <div class="page page--meal">${recipe(m)}
     ${here && date <= today() ? html`<button class="btn wide" data-do="mealEaten" data-date="${date}" data-slot="${slot}">${p.done ? 'Not eaten yet' : 'Mark as eaten'}</button>` : ''}
@@ -168,11 +177,11 @@ function trolley() {
   if (!shop || shop.week !== week) shop = { ...shop, week, got: {} };
   return shop.got;
 }
-const shopFor = () => shop?.people || 1;
+const shopFor = () => shop?.people || cookSetup()?.people || 1;
 const price = n => n ? `$${n.toFixed(2)}` : '';
 export function shoppingView(diet, ticking = false) {
   const got = ticking ? trolley() : {}, n = ticking ? shopFor() : 1, list = shoppingList(diet, n), all = list.groups.flatMap(g => g.items), weekly = cost(all), pantry = cost(list.pantry), have = all.filter(x => got[x.key]).length;
-  const line = x => { const text = html`<span class="shop-main"><b>${x.name}</b><small>${[x.buy, x.used].filter(Boolean).join(' · ')}</small></span>${x.price ? html`<span class="price">${price(+x.price)}</span>` : ''}`;
+  const line = x => { const text = html`<span class="shop-main"><b>${x.name}</b><small>${x.buy ? html`<strong>${x.buy}</strong>${x.used ? ' · ' : ''}` : ''}${x.used || ''}</small></span>${x.price ? html`<span class="price">${price(+x.price)}</span>` : ''}`;
     return ticking ? html`<li><label class="shop"><input type="checkbox" data-change="gotIt" data-k="${x.key}" ${got[x.key] ? 'checked' : ''}><span class="tick">${icon('check')}</span>${text}</label></li>` : html`<li class="shop">${text}</li>`; };
   return html`${ticking ? html`<div class="card count"><b>Shopping for</b><button id="sf-less" data-do="shopFor" data-n="-1" aria-label="Fewer people" ${n > 1 ? '' : 'disabled'}>−</button><output>${count(n, 'person', 'people')}</output><button id="sf-more" data-do="shopFor" data-n="1" aria-label="More people" ${n < PEOPLE ? '' : 'disabled'}>+</button></div><section class="trolley" id="trolley">${trolleyBar(have, all.length)}</section>` : ''}
     ${list.groups.map(g => html`<section><div class="sec-head"><h2>${g.name}</h2></div><ul class="card list">${g.items.map(line)}</ul></section>`)}
@@ -210,6 +219,11 @@ on({
   mealEaten(el) { const { date, slot, m } = slotOf(el); setMeal(date, slot, { id: m.meal.id, done: !m.done }); goBack(); toast(m.done ? `${slot} unticked` : `${slot} ticked off`); },
   swapMeal(el) { const { date, slot, id } = el.dataset; setMeal(date, slot, { id }); goBack(); toast(`${slot} swapped`); },
   openRecipe(el) { const { id, from } = el.dataset; if (S.me?.role === 'client') { go(mealLink(id, '-', '-', from)); return; } const m = mealById(shownDiet(), id); sheet(m.name, html`<img class="sheet-pic" src="${bigPhoto(m)}" alt="">${recipe(m)}`); },
+  openPrep(el) {
+    const { id, serves: days, people } = el.dataset, m = mealById(shownDiet() || getDoc('diet'), id), same = cook.id === id && cook.on === today() && cook.days === +days && cook.people === +people;
+    if (!same) cook = { id, on: today(), people: +people, days: +days, ing: new Set(), step: new Set() };
+    if (S.me?.role === 'client') { prepDay = location.hash.split('/')[3] || ''; go(mealLink(id, '-', '-', 'prep')); } else sheet(m.name, html`<img class="sheet-pic" src="${bigPhoto(m)}" alt="">${recipe(m)}`);
+  },
   cookFor(el) { const { k, n } = el.dataset; cook[k] = Math.min(k === 'days' ? WEEK : PEOPLE, Math.max(1, cook[k] + +n)); if (k === 'people') write('oba:people', cook.people); reserve(el.id); },
   cookBatch(el) { cook.days = +el.dataset.n; reserve('ck-days-more'); },
   cooked(el) { const s = cook[el.dataset.k], i = +el.dataset.i; if (el.checked) s.add(i); else s.delete(i); keepAwake(); },
