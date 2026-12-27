@@ -1,7 +1,7 @@
 // Starts the app: signs in, picks the client or coach side, and routes between screens.
 import { S, call, flush, load, logout, passwordKey, demoUser } from './api.js';
 import { on, render, route, setRenderer, sheet, tick, toast, go, closeSheet } from './ui.js';
-import { $, html, icon, firstName } from './util.js';
+import { $, html, icon, firstName, today } from './util.js';
 import { clientScreen, clientTabs } from './client.js';
 import { coachScreen, coachSide, coachTabs, unsavedProgram } from './coach.js';
 import { workoutScreen, startTicking } from './workout.js';
@@ -71,7 +71,7 @@ const setupScreen = code => door('Welcome, coach.', 'Choose your login. You only
   ${newPassword('su-pass', 'Password', 12)}
   <button class="btn">Create my login</button></form>`);
 
-async function start() { status = await load(); render(); }
+async function start() { status = await load(); render(); scrollTo(0, 0); }
 on({
   retry: start,
   async signIn(f) { const email = f.email.value; await call('POST', '/login', { email, key: await passwordKey(email, f.password.value) }); await start(); },
@@ -87,7 +87,7 @@ on({
   async signOut() { await flush(); if (S.pending) throw new Error('Some of what you logged hasn’t been sent yet. Get back online first, then sign out.'); await logout(); S.me = null; S.docs = []; status = 'login'; closeSheet(); history.replaceState(null, '', '#/'); render(); },
   askPassword() { sheet('Change my password', html`<form data-submit="savePassword" class="stack"><input type="hidden" autocomplete="username" value="${S.me.email}"><label>Password now<input name="old" type="password" autocomplete="current-password" required></label>${newPassword('cp-pass', 'New password', S.me.role === 'coach' ? 12 : 10)}<button class="btn">Change it</button></form>`); },
   async savePassword(f) { const e = S.me.email; await call('POST', '/password', { old: await passwordKey(e, f.old.value), key: await passwordKey(e, chosenPassword(f)) }); closeSheet(); toast('Password changed. Other phones and computers are signed out'); },
-  async demoAs(el) { demoUser.set(el.value); history.replaceState(null, '', '#/'); await start(); scrollTo(0, 0); },
+  async demoAs(el) { demoUser.set(el.value); history.replaceState(null, '', '#/'); await start(); },
   async demoReset() { demoUser.reset(); localStorage.removeItem('oba:active'); localStorage.removeItem('oba:setup'); closeSheet(); await start(); toast('Demo is back to the start.'); },
 });
 addEventListener('hashchange', () => {
@@ -99,10 +99,10 @@ addEventListener('hashchange', () => {
 });
 addEventListener('oba:sync', () => { if (!$('#sheet').open && !document.activeElement?.matches('input,textarea,select')) render(); });
 // Coming back to the app after a while: fetch anything new (a reply, a new program).
-let hidden = 0;
+let hidden = 0, hiddenOn = today();
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden) { hidden = Date.now(); return; }
-  if (Date.now() - hidden > 60000 && status === 'ok' && route()[0] !== 'workout' && !$('#sheet').open && !document.activeElement?.matches('input,textarea')) { status = await load(); render(); }
+  if (document.hidden) { hidden = Date.now(); hiddenOn = today(); return; }
+  if (Date.now() - hidden > 60000 && status === 'ok' && route()[0] !== 'workout' && !$('#sheet').open && !document.activeElement?.matches('input,textarea')) { status = await load(); render(); if (S.me?.role === 'client' && hiddenOn !== today()) go('#/today'); } // a new day opens on the home page
 });
 // People leave the app open for days. When there's a newer release, move to it, but never while they're in the middle of something.
 const RELEASE = import.meta.url.match(/\/app\/v\/(\d+)\//)?.[1];

@@ -205,6 +205,26 @@ export function currentProgram(docs, date = today()) {
 export const upNext = (docs, date = today()) => { const next = docs.find(d => d.kind === 'program')?.data; return next && next.start > date && currentProgram(docs, date) !== next ? next : null; };
 export const pastPrograms = docs => docs.filter(d => d.kind === 'pastprogram').map(d => d.data).sort((a, b) => b.start.localeCompare(a.start));
 
+/* ---------- the calendar ---------- */
+const SPREAD = [[], [0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]];
+/** Which weekdays someone trains on in a week with n sessions, Monday = 0. It's their own pick when that fits, and otherwise the closest thing to it. */
+export function trainDays(n, picked = []) {
+  const want = Math.min(n, 7), own = [...new Set(picked)].sort((a, b) => a - b);
+  if (!own.length) return SPREAD[want];
+  if (own.length >= want) return Array.from({ length: want }, (_, i) => own[Math.floor(i * own.length / want)]);
+  return [...new Set([...own, ...SPREAD[want], ...SPREAD[7]])].slice(0, want).sort((a, b) => a - b);
+}
+/** Seven days with what was trained and what's planned. A missed session moves to their next training day, so the order never breaks. `left` has the ones there's no training day left for. */
+export function weekPlan(docs, date, picked, now = today()) {
+  const days = weekOf(date), logs = doneLogs(docs.filter(d => d.kind === 'log')), thisWeek = days.includes(now), P = currentProgram(docs, thisWeek ? now : days[6]), up = upNext(docs, now), at = P ? weekNumber(P, days[0]) : 0;
+  const week = days.map(d => ({ date: d, logs: logs.filter(l => logDate(l) === d), day: null })), res = { days: week, left: [], P };
+  if (!P || at < 1 || at > lastWeek(P) || days[6] < now) return res;
+  const s = weekSessions(P, logs, days[0]), to = up && up !== P ? addDays(up.start, -1) : days[6], todo = s.planned.filter(d => !s.isDone(d));
+  const open = trainDays(s.planned.length, picked).map(i => week[i]).filter(d => d.date >= now && d.date >= P.start && d.date <= to && !(d.date === now && d.logs.length)), use = open.slice(Math.max(0, open.length - todo.length));
+  use.forEach((d, i) => { d.day = todo[i]; });
+  return { ...res, planned: s.planned, done: s.done, left: todo.slice(use.length) };
+}
+
 /** Every session of a program laid out by week and day, with the workout that was logged for it. */
 export function programGrid(program, logs, date = today()) {
   const end = program.ended && program.ended < date ? program.ended : date;
