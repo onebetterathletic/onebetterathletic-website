@@ -15,7 +15,7 @@ export const PLANS = {
     includes: [['eat', 'Calorie and macro targets'], ['eat', 'Meal plan and recipes'], ['eat', 'Weekly shopping list'], ['eat', 'Month-to-month updates to your calories and macros'], ['checkin', 'Weekly check-in, answered by Calum']] },
   performance: { name: 'Athlete Performance', price: { AUD: 259, EUR: 159, GBP: 139, USD: 169 }, can: ['train', 'eat', 'checkin', 'notes'], replies: 'within 24 hours on weekdays',
     includes: [['train', 'Season-aware program, updated month to month to adjust to your needs'], ['train', 'A video for every exercise'], ['eat', 'Calorie and macro targets'], ['eat', 'Meal plan, recipes and shopping list'], ['checkin', 'Weekly check-in, answered by Calum'], ['notes', 'Questions about your plan answered in the app']] },
-  elite: { name: '1-on-1 Elite', price: { AUD: 699, EUR: 449, GBP: 399, USD: 599 }, can: ['train', 'eat', 'habits', 'checkin', 'notes', 'whatsapp', 'call'], replies: 'the same day',
+  elite: { name: '1-on-1 Elite', price: { AUD: 699, EUR: 449, GBP: 409, USD: 599 }, can: ['train', 'eat', 'habits', 'checkin', 'notes', 'whatsapp', 'call'], replies: 'the same day',
     includes: [['train', 'Program changes whenever you need them'], ['train', 'Form reviews on video'], ['eat', 'Meal plan, recipes and shopping list'], ['habits', 'Daily habits picked for you, ticked off in the app'], ['checkin', 'Weekly check-in, answered by Calum'], ['notes', 'Replies to your workout notes'], ['whatsapp', 'WhatsApp with Calum'], ['call', 'Weekly 30-minute video call']] },
 };
 const FIRST = ['train', 'eat', 'checkin', 'notes', 'whatsapp', 'call']; // everything there was to tick before Settings kept a list of what he'd seen
