@@ -3,7 +3,7 @@ import { coachSave } from './api.js';
 import { foundingOff, lockReason, PHOTOS, PLANS } from './core.js';
 import { recipesView, setDiet, shoppingView } from './eat.js';
 import { cost, eaten, planFor, recipeGaps, shoppingList } from './food.js';
-import { SCALE, daysText, loadPhotos, logBody, membershipFacts, myDays, photosNeeded, quote, silhouette, weightPanel, weights } from './client.js';
+import { SCALE, daysText, loadPhotos, logBody, membershipFacts, myDays, photosNeeded, quote, silhouette } from './client.js';
 import { weekTable } from './library.js';
 import { blocks, clampWeek, completion, currentProgram, doneLogs, exerciseHistory, exercisesOf, lastWeek, logDate, newBests, norm, pastPrograms, phaseFor, programGrid, setAmount, setsDone, strengthGain, trainDays, upNext, volume, weekNumber, weeksText } from './training.js';
 import { FEEL } from './workout.js';
@@ -11,6 +11,7 @@ import { chain, closeSheet, empty, lineChart, on, render, seg, sheet, spark, toa
 import { addDays, ago, dayName, diffDays, firstName, html, icon, monday, money, nice, num, sum, today, weekOf } from './util.js';
 import { avatar, checkinCard, doc, docs, facts, find, flags, kg, loadHistory, pct, planOf, replyBox, signed, statusPill, thousands } from './roster.js';
 import { watchButton } from './video.js';
+import { weightPanel, weights } from './weight.js';
 
 const TABS = [['overview', 'Overview'], ['program', 'Program', 'train'], ['strength', 'Strength', 'train'], ['workouts', 'Workouts', 'train'], ['food', 'Food', 'eat'], ['body', 'Body'], ['checkins', 'Check-ins'], ['membership', 'Membership']];
 export function profile(id, tab = 'overview', extra = '') {

@@ -1,7 +1,7 @@
 // The workout screen: tick sets, rest timer, last time's numbers, finish.
 import { S, allDocs, getDoc, read, save, write } from './api.js';
 import { can, plan } from './access.js';
-import { closeSheet, go, on, render, sheet, toast, bar, chain } from './ui.js';
+import { closeSheet, go, keepAwake, letSleep, on, render, sheet, toast, bar, chain } from './ui.js';
 import { $, ago, firstName, html, icon, readKg, showKg, sum, today, clamp } from './util.js';
 import { allDays, bestOf, currentProgram, exerciseHistory, groups, lastScore, lastTime, nextLoad, norm, ownWords, parseSets, scoreText, setAmount, timeline, upNext, volume, weekNumber, clampWeek, weekSessions, wodKey, e1rm } from './training.js';
 import { watchButton } from './video.js';
@@ -176,9 +176,6 @@ function buzz() {
   [0, 0.22].forEach(at => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; o.connect(g).connect(audio.destination);
     g.gain.setValueAtTime(0.0001, audio.currentTime + at); g.gain.exponentialRampToValueAtTime(0.25, audio.currentTime + at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + at + 0.18); o.start(audio.currentTime + at); o.stop(audio.currentTime + at + 0.2); });
 }
-let lock = null;
-async function keepAwake() { if (lock || !navigator.wakeLock || document.hidden) return; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { lock = null; } }
-const letSleep = () => { lock?.release(); lock = null; };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && activeWorkout() && location.hash === '#/workout') keepAwake(); });
 
 const exOf = el => A.exercises.find(e => e.id === el.closest('[data-ex]').dataset.ex);

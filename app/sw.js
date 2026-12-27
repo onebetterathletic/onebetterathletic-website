@@ -1,16 +1,16 @@
 // Keeps the app opening when there's no signal. Fresh files first, saved copy if the network is slow or gone.
-const CACHE = 'oba-app-v12';
+const CACHE = 'oba-app-v13';
 const SHELL = ['/app/', '/app/app.css', '/app/manifest.webmanifest', '/assets/fonts.css', '/app/img/mark.svg',
   '/assets/fonts/Archivo-normal-100_900-latin.woff2', '/assets/fonts/Barlow-normal-400-latin.woff2', '/assets/fonts/Barlow-normal-500-latin.woff2', '/assets/fonts/Barlow-normal-600-latin.woff2',
   ...['lower', 'upper', 'speed', 'full', 'food'].map(n => `/app/img/${n}.webp`),
-  ...['access', 'app', 'api', 'blocks', 'client', 'coach', 'core', 'demo', 'eat', 'food', 'library', 'pack', 'parse', 'plan', 'profile', 'roster', 'sample', 'training', 'ui', 'util', 'video', 'videos', 'workout'].map(n => `/app/js/${n}.js`)];
+  ...['access', 'app', 'api', 'blocks', 'client', 'coach', 'core', 'demo', 'eat', 'food', 'library', 'mealpics', 'pack', 'parse', 'plan', 'profile', 'roster', 'sample', 'training', 'ui', 'util', 'video', 'videos', 'weight', 'workout'].map(n => `/app/js/${n}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('oba-app-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   if (!url.pathname.startsWith('/app') && !url.pathname.startsWith('/assets/')) return;
-  // The release number in /app/v/12/js/app.js only gets past the browser's own cache. It's the same file.
+  // The release number in /app/v/13/js/app.js only gets past the browser's own cache. It's the same file.
   const key = e.request.mode === 'navigate' ? '/app/' : url.pathname.replace(/^\/app\/v\/\d+\//, '/app/');
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
