@@ -24,5 +24,5 @@ export function watchButton(ex, label = 'Watch') {
 }
 export const player = (id, name, tall = false) => html`<div class="video ${tall ? 'video--tall' : ''}"><iframe src="https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0" title="${name}" allow="accelerometer; autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
 on({
-  watch(el) { const { v, name, short } = el.dataset; sheet(name, html`${player(v, name, !!short)}<a class="linkbtn" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener">Open in YouTube</a>`, { wide: true }); },
+  watch(el) { const { v, name, short } = el.dataset; sheet(name, html`${player(v, name, !!short)}<a class="linkbtn" data-do="closeSheet" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener">Open in YouTube</a>`, { wide: true }); },
 });
