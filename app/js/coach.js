@@ -1,7 +1,7 @@
 // Calum's side: who needs him today, replies, programs, videos, settings, and the program and meal plan editors.
 // Each client's own page lives in profile.js.
 import { S, call, coachSave, load, saveShared } from './api.js';
-import { addNotes, addSpot, blockWith, canMove, markBlocks, place, replaceWeeks, takeOut, twinAt, twinDay, weeksOf } from './blocks.js';
+import { addNotes, addSpot, blockWith, canMove, joined, markBlocks, place, replaceWeeks, setTiming, takeOut, twinAt, twinDay, weeksOf, withoutDays } from './blocks.js';
 import { FEATURES, PLANS, planWith } from './core.js';
 import { cost, recipeGaps, shoppingList } from './food.js';
 import { quote } from './client.js';
@@ -11,7 +11,7 @@ import { cellsFromHtml, parseDiet, parseProgram, toText } from './parse.js';
 import { logsIn, profile, showBlock } from './profile.js';
 import { active, avatar, checkinCard, doc, docs, facts, find, flags, notesWaiting, pct, planOf, replyBox, setEditing, signed, statusPill, unanswered } from './roster.js';
 import { STARTER_DIETS, STARTER_PROGRAMS } from './sample.js';
-import { allDays, blocks, clampWeek, coreLast, currentProgram, isCore, lastWeek, logDate, phaseFor, weekNumber, weeksText } from './training.js';
+import { allDays, blocks, clampWeek, coreLast, currentProgram, groupKind, groups, isCore, lastWeek, logDate, ownWords, phaseFor, plainName, spotWords, stepOf, weekNumber, weeksText } from './training.js';
 import { chain, closeSheet, confirmSheet, empty, go, on, render, route, seg, sheet, toast } from './ui.js';
 import { $, addDays, ago, clone, diffDays, firstName, html, icon, monday, nice, num, sum, today, uid } from './util.js';
 import { videos } from './videos.js';
@@ -82,6 +82,13 @@ let draft = null; // { key, program, kind }
 export const unsavedProgram = () => !!draft?.dirty;
 let fresh = false; // true when he's loading the next program rather than editing this one
 const blankDay = n => ({ id: uid(), name: `Session ${n}`, warmup: '', cooldown: '', exercises: [blankEx()] });
+const EVERY = [2, 3, 4, 5, 6], RESTS = [0, 30, 45, 60, 90, 120, 180, 240];
+/** When the next set starts. The first exercise of a letter decides it for the whole group, so the start times always add up. */
+function timing(day, i) {
+  const e = day.exercises[i], { items } = groups(day).find(g => g.items.includes(e)), kind = groupKind(items), step = stepOf(items), rest = Math.max(...items.map(x => x.rest || 0)), row = (v, text, on) => html`<option value="${v}" ${on ? 'selected' : ''}>${text}</option>`, some = (list, n) => list.includes(n) ? list : [...list, n].sort((a, b) => a - b);
+  return html`<label class="f-rest"><span>Timing</span>${items[0] !== e ? html`<output>With ${isCore(e) ? 'the core' : items[0].tag}</output>` : kind.wod ? html`<output>${{ amrap: 'AMRAP', emom: 'EMOM', time: 'For time' }[kind.wod]}${kind.mins ? `, ${kind.mins} min` : ''}</output>`
+    : html`<select id="e-${e.id}-rest" data-change="edTiming" data-i="${i}">${isCore(e) ? '' : some(EVERY, step || 3).map(n => row(`every:${n}`, `Every ${n} min`, step === n))}${some(RESTS, step ? 0 : rest).map(n => row(`rest:${n}`, n ? `Rest ${n} sec` : 'No rest', !step && rest === n))}</select>`}</label>`;
+}
 const blankEx = () => ({ id: uid(), tag: '', name: '', sets: '3 x 10', load: '', rest: 90, note: '', demo: '', fresh: true });
 let opening = '';
 function openDraft(kind, id) {
@@ -134,10 +141,10 @@ function programEditor(kind, id) {
     <div class="row-between wrap">${byWeek ? html`<div class="wraps">${seg(part.phases.map(x => [String(P.phases.indexOf(x)), weeksText(x.from, x.to)]), String(pi), 'pickPhase')}</div>` : html`<p class="phase-name">${weeksText(ph.from, ph.to)}</p>`}<div class="row-between"><button class="linkbtn" data-do="addPhase">${icon('plus')} ${byWeek ? 'Add a week' : 'Add a block'}</button>${P.phases.length > 1 ? html`<button class="linkbtn danger" data-do="dropPhase">Remove ${byWeek ? 'this week' : 'this block'}</button>` : ''}</div></div>
     ${byWeek ? html`<section class="card pad reach"><div><b>${all ? `Changes go to all ${part.phases.length} weeks` : `Changes stay in week ${ph.from}`}</b><p class="muted">${all ? `Names, order, adding, removing, warm-ups and notes change the whole block. Sets and loads change week ${ph.from}.` : 'The other weeks stay as they are.'}</p></div>${seg([['all', 'Whole block'], ['one', 'This week only']], all ? 'all' : 'one', 'reach')}</section>` : html`<section class="card pad stack"><label>Block name<input id="phn" value="${ph.name}" data-input="edPhase" data-f="name"></label><div class="two"><label>From week<input id="phf" inputmode="numeric" value="${ph.from}" data-change="edPhase" data-f="from"></label><label>To week<input id="pht" inputmode="numeric" value="${ph.to}" data-change="edPhase" data-f="to"></label></div></section>`}
     ${ph.days.map((day, di) => html`<section class="card ed-day" data-day="${di}"><header class="pad"><label>Session ${di + 1}<input id="dn-${day.id}" value="${day.name}" data-input="edDay" data-f="name"></label>${[['warmup', 'Warm-up, one thing per line', 'Bike 5 min\nLight sets'], ['cooldown', 'Cool-down, one thing per line', 'Hamstring stretch 2 x 30 sec']].map(([k, l, ph2]) => html`<label>${l}<textarea id="d-${k}-${day.id}" rows="${Math.min(7, Math.max(2, (day[k] || '').split('\n').length))}" data-input="edDay" data-f="${k}" placeholder="${ph2}">${day[k] || ''}</textarea></label>`)}</header>
-      <div class="ed-head" aria-hidden="true"><span>Order</span><span>Exercise</span><span>Sets x reps</span><span>Load or cue</span><span>Rest (sec)</span></div>
-      ${day.exercises.map((e, i) => { const f = (k, l, ph2, mode = '') => html`<label class="f-${k}"><span>${l}</span><input id="e-${e.id}-${k}" value="${e[k] ?? ''}" data-input="edEx" data-f="${k}" data-i="${i}" placeholder="${ph2}" ${mode ? 'inputmode=numeric' : ''} autocomplete="off"></label>`; return html`<div class="ed-ex">${f('tag', 'Order', 'A1')}${f('name', 'Exercise', 'Back Squat')}${f('sets', 'Sets x reps', '4 x 8')}${f('load', 'Load or cue', 'Weighted')}${f('rest', 'Rest (sec)', '90', 'n')}<div class="ed-tools"><button class="iconbtn" id="up-${e.id}" data-do="moveEx" data-i="${i}" data-n="-1" aria-label="Move ${e.name} up" ${canMove(day.exercises, i, -1) ? '' : 'disabled'}>${icon('up')}</button><button class="iconbtn flip" id="dn-${e.id}" data-do="moveEx" data-i="${i}" data-n="1" aria-label="Move ${e.name} down" ${canMove(day.exercises, i, 1) ? '' : 'disabled'}>${icon('up')}</button><button class="iconbtn" data-do="exMore" data-i="${i}" aria-label="More for ${e.name}">${icon('edit')}</button><button class="iconbtn" data-do="dropEx" data-i="${i}" aria-label="Remove ${e.name}">${icon('close')}</button></div></div>`; })}
+      <div class="ed-head" aria-hidden="true"><span>Order</span><span>Exercise</span><span>Sets x reps</span><span>Load or cue</span><span>Timing</span></div>
+      ${day.exercises.map((e, i) => { const f = (k, l, ph2, mode = '') => html`<label class="f-${k}"><span>${l}</span><input id="e-${e.id}-${k}" value="${e[k] ?? ''}" data-input="edEx" data-f="${k}" data-i="${i}" placeholder="${ph2}" ${mode ? 'inputmode=numeric' : ''} autocomplete="off"></label>`; return html`<div class="ed-ex">${f('tag', 'Order', 'A1')}${f('name', 'Exercise', 'Back Squat')}${f('sets', 'Sets x reps', '4 x 8')}${f('load', 'Load or cue', 'Weighted')}${timing(day, i)}<div class="ed-tools"><button class="iconbtn" id="up-${e.id}" data-do="moveEx" data-i="${i}" data-n="-1" aria-label="Move ${e.name} up" ${canMove(day.exercises, i, -1) ? '' : 'disabled'}>${icon('up')}</button><button class="iconbtn flip" id="dn-${e.id}" data-do="moveEx" data-i="${i}" data-n="1" aria-label="Move ${e.name} down" ${canMove(day.exercises, i, 1) ? '' : 'disabled'}>${icon('up')}</button><button class="iconbtn" data-do="exMore" data-i="${i}" aria-label="More for ${e.name}">${icon('edit')}</button><button class="iconbtn" data-do="dropEx" data-i="${i}" aria-label="Remove ${e.name}">${icon('close')}</button></div></div>`; })}
       <div class="pad row-between"><button class="linkbtn" data-do="addEx">${icon('plus')} Add exercise</button>${ph.days.length > 1 ? html`<button class="linkbtn danger" data-do="dropDay">Remove session</button>` : ''}</div></section>`)}
-    <button class="btn btn--line wide" data-do="addDay">${icon('plus')} Add a session</button><p class="muted small">Give two exercises the same letter, like A1 and A2, and the app runs them as a superset. Write CORE as the order and it goes last.</p>
+    <button class="btn btn--line wide" data-do="addDay">${icon('plus')} Add a session</button><p class="muted small">Give two exercises the same letter, like A1 and A2, and the app runs them as a superset. Write CORE as the order and it goes last. For a timed workout, start the first exercise’s note with one of these: “As many rounds as you can in 12 min.”, “EMOM for 12 min.”, “EMOM for 12 min, one exercise each minute.”, “For time, 12 min cap.” or “3 rounds for time, 12 min cap.”</p>
     <div class="savebar"><button class="btn" data-do="saveProgram">Save${c ? ` for ${firstName(c.user.name)}` : ''}</button><button class="btn btn--line" id="undo" data-do="undoEdit" ${d.undo.length ? '' : 'disabled'}>Undo</button>${c ? html`<button class="btn btn--line" data-do="saveAsTemplate">Save a copy</button>` : html`<button class="btn btn--line" data-do="askDropTemplate">Delete</button>`}<button class="btn btn--quiet" data-do="replaceProgram">Paste a new one</button></div></div>`;
 }
 const sourceList = id => { const src = [...(S.templates.length ? [] : starters().map(t => ({ k: 's:' + t.id, n: t.p.name, s: 'From your Google Sheets' }))), ...active().filter(c => c.user.id !== id && doc(c, 'program')).map(c => ({ k: 'c:' + c.user.id, n: doc(c, 'program').name, s: 'From ' + c.user.name }))];
@@ -218,6 +225,15 @@ async function putBlock(c, P, what, start) {
   const next = addNotes(replaceWeeks(had, plan.from, plan.to, weeksOf(P)), P.notes);
   await saveProgramFor(c, next, plan.from, `${programTitle(P)}${P.type ? `, block ${P.part || 1}` : ''} is in from ${nice(plan.date)}`);
 }
+/** Which sessions of a block they get, so he can leave out a day when someone moves up. It starts with the ones they had in the last block of the same program. */
+let choosing = null;
+function chooseDays(c, P, then) {
+  const [{ days }] = P.phases, had = doc(c, 'program'), last = had && blocks(had).at(-1), same = P.type && last?.name?.startsWith([P.type, P.level].filter(Boolean).join(', ') + ', Block'), left = same ? last.days.map(plainName) : [];
+  const seen = days.map(d => { const at = left.indexOf(plainName(d)); if (at >= 0) left.splice(at, 1); return at >= 0; }), ticks = same && !left.length ? seen : days.map(() => true);
+  if (days.length < 2) return then(P);
+  choosing = { P, then };
+  sheet(`${programTitle(P)}${P.type ? `, block ${P.part || 1}` : ''}`, html`<form data-submit="takeDays" class="stack"><p class="muted">These are the sessions ${firstName(c.user.name)} gets each week. Untick one to leave it out.</p><div>${days.map((d, i) => html`<label class="check"><input type="checkbox" name="day" value="${i}" ${ticks[i] ? 'checked' : ''}><span class="tick">${icon('check')}</span><span>${d.name}</span></label>`)}</div><button class="btn">Use these for ${firstName(c.user.name)}</button></form>`);
+}
 let dropping = null;
 async function busy(el, fn) { el.disabled = true; try { await fn(); } finally { el.disabled = false; } }
 on({
@@ -255,10 +271,15 @@ on({
   pasteProgram(f) { const r = parseProgram(f.text.value); if (!r) throw new Error('No exercises found in that. Copy the rows with the day headings and exercises, then try again.'); draft.program = markBlocks({ ...r.program, pid: uid(), start: startFor() }); draft.phase = 0; redo(); scrollTo(0, 0); toast(`Found ${r.count} exercises over ${r.days} ${r.days === 1 ? 'day' : 'days'}. Check them, then save.`); },
   blankProgram() { draft.program = { pid: uid(), name: 'New program', start: startFor(), phases: [{ name: 'Block 1', from: 1, to: 4, days: [blankDay(1)] }] }; redo(); },
   useSource(el) { const [k, id] = el.dataset.k.split(':'); remember(); draft.program = markBlocks({ ...clone(k === 's' ? STARTER_PROGRAMS.find(t => t.id === id).make() : doc(find(id), 'program')), pid: uid(), start: startFor() }); draft.phase = 0; redo(); scrollTo(0, 0); },
-  async startWith(el) { const c = find(route()[1]); await busy(el, async () => editNew('program', c.user.id, newFor(c, await wholeProgram(el.dataset.id)))); scrollTo(0, 0); },
-  async takeBlock(el) { const [, id, what, from] = route(); await busy(el, async () => putBlock(find(id), await wholeProgram(el.dataset.id), what, +from || 0)); },
+  async startWith(el) { const c = find(route()[1]); await busy(el, async () => chooseDays(c, await wholeProgram(el.dataset.id), P => { editNew('program', c.user.id, newFor(c, P)); scrollTo(0, 0); })); },
+  async takeBlock(el) { const [, id, what, from] = route(); await busy(el, async () => chooseDays(find(id), await wholeProgram(el.dataset.id), P => putBlock(find(id), P, what, +from || 0))); },
   giveProgram(el) { clientSheet('Give it to', 'giveProgramTo', el.dataset.id, 'train', c => { const P = doc(c, 'program'), plan = P && blockPlan(c, 'add'); return !P ? 'No program yet' : plan.over ? `Finished ${P.name}` : `Goes in after ${P.name}, from ${nice(plan.date)}`; }); },
-  async giveProgramTo(el) { const c = find(el.dataset.client); await busy(el, async () => { const P = await wholeProgram(el.dataset.id); closeSheet(); await putBlock(c, P, 'add'); }); },
+  async giveProgramTo(el) { const c = find(el.dataset.client); await busy(el, async () => chooseDays(c, await wholeProgram(el.dataset.id), async P => { closeSheet(); await putBlock(c, P, 'add'); })); },
+  async takeDays(f) {
+    const keep = [...f.querySelectorAll('input:checked')].map(x => +x.value), { P, then } = choosing, out = P.phases[0].days.map((_, i) => i).filter(i => !keep.includes(i));
+    if (!keep.length) throw new Error('Leave at least one session ticked.');
+    closeSheet(); await then(out.length ? withoutDays(P, out) : P);
+  },
   async copyProgram(el) { const P = await wholeProgram(el.dataset.id); editNew('template', uid(), { ...withoutShelf(clone(P)), name: `${P.name}, copy` }); },
   askDropBlock(el) {
     const c = find(el.dataset.id), P = doc(c, 'program'), b = blocks(P).find(x => +el.dataset.w === x.from), plan = blockPlan(c, 'swap', b.from), running = plan.from > b.from; dropping = { c, plan };
@@ -283,9 +304,14 @@ on({
     d[k] = el.value; draft.dirty = true;
   },
   edEx(el) {
-    remember(el.id); const { ph, day } = cur(), d = day(el), i = +el.dataset.i, e = d.exercises[i], k = el.dataset.f, was = e[k], v = k === 'rest' ? Math.max(0, num(el.value) || 0) : el.value;
-    for (const t of otherDays(ph, d)) { const x = t.exercises[twinAt(d, t.exercises, i)]; if (x && (k === 'name' || k === 'tag' || e.fresh || (k === 'rest' && x.rest === was))) x[k] = v; }
+    remember(el.id); const { ph, day } = cur(), d = day(el), i = +el.dataset.i, e = d.exercises[i], k = el.dataset.f, v = el.value;
+    for (const t of otherDays(ph, d)) { const x = t.exercises[twinAt(d, t.exercises, i)]; if (x && (k === 'name' || k === 'tag' || e.fresh)) x[k] = v; }
     e[k] = v; draft.dirty = true;
+  },
+  edTiming(el) {
+    remember(); const { ph, day } = cur(), d = day(el), i = +el.dataset.i, [k, n] = el.value.split(':'), to = { [k]: +n };
+    for (const t of otherDays(ph, d)) { const at = twinAt(d, t.exercises, i); if (at >= 0) setTiming(t, at, to); }
+    setTiming(d, i, to); redo(); toast(`Timing changed${everyWeek(ph)}`);
   },
   pickPhase(el) { draft.phase = +el.dataset.k; draft.box = ''; render(); },
   addPhase() {
@@ -296,17 +322,17 @@ on({
   dropPhase() { remember(); const { ph } = cur(); draft.program = replaceWeeks(draft.program, ph.from, ph.to); draft.phase = Math.min(draft.phase, draft.program.phases.length - 1); redo(); toast('Removed. The weeks after it move up'); },
   addDay() { remember(); const { ph } = cur(), day = blankDay(ph.days.length + 1); for (const w of [ph, ...otherWeeks(ph)]) w.days.push(w === ph ? day : { ...clone(day), id: uid(), exercises: [blankEx()] }); redo(); toast(`Session added${everyWeek(ph)}`); },
   dropDay(el) { remember(); const { ph, day } = cur(), d = day(el); for (const w of otherWeeks(ph)) { const t = twinDay(ph, w, d); if (t && w.days.length > 1) w.days.splice(w.days.indexOf(t), 1); } const said = everyWeek(ph); ph.days.splice(ph.days.indexOf(d), 1); redo(); toast(`Session removed${said}`); },
-  addEx(el) { remember(); const { ph, day } = cur(), d = day(el); let id = ''; for (const t of [...otherDays(ph, d), d]) { const { at, tag } = addSpot(t.exercises), e = { ...blankEx(), tag }; t.exercises.splice(at, 0, e); id = e.id; } redo(); document.getElementById(`e-${id}-name`)?.focus(); },
+  addEx(el) { remember(); const { ph, day } = cur(), d = day(el); let id = ''; for (const t of [...otherDays(ph, d), d]) { const { at, tag } = addSpot(t.exercises), e = { ...blankEx(), tag, note: t.exercises.some(x => stepOf([x])) ? 'New set every 3 min.' : '' }; t.exercises.splice(at, 0, e); id = e.id; } redo(); document.getElementById(`e-${id}-name`)?.focus(); },
   dropEx(el) { remember(); const { ph, day } = cur(), d = day(el), i = +el.dataset.i, name = d.exercises[i].name; for (const t of otherDays(ph, d)) { const at = twinAt(d, t.exercises, i); if (at >= 0) takeOut(t.exercises, at); } takeOut(d.exercises, i); redo(); toast(`${name || 'Exercise'} removed${everyWeek(ph)}`); },
   moveEx(el) {
     remember(); const { ph, day } = cur(), d = day(el), i = +el.dataset.i, to = i + +el.dataset.n;
     for (const t of otherDays(ph, d)) { const a = twinAt(d, t.exercises, i), b = twinAt(d, t.exercises, to); if (a >= 0 && b >= 0 && isCore(t.exercises[a]) === isCore(t.exercises[b])) place(t.exercises, a, b); }
     place(d.exercises, i, to); redo(); toast(`Moved${everyWeek(ph)}`);
   },
-  exMore(el) { const { ph, day } = cur(), d = day(el), i = +el.dataset.i, e = d.exercises[i], n = otherWeeks(ph).length + 1; draft.more = { ph, d, i }; sheet(e.name || 'Exercise', html`<form data-submit="saveMore" class="stack"><label>Coaching note<textarea name="note" rows="3" maxlength="400" placeholder="Chest up, slow on the way down">${e.note}</textarea></label><label>YouTube link, just for this program<input name="demo" type="url" value="${e.demo}" placeholder="https://"></label><p class="muted small">To set one video for every client, use the Videos page instead.</p><button class="btn">Done</button>${n > 1 ? html`<button type="button" class="btn btn--line" data-do="sameSets">Use these sets and loads in all ${n} weeks</button>` : ''}</form>`); },
+  exMore(el) { const { ph, day } = cur(), d = day(el), i = +el.dataset.i, e = d.exercises[i], n = otherWeeks(ph).length + 1; draft.more = { ph, d, i }; sheet(e.name || 'Exercise', html`<form data-submit="saveMore" class="stack"><label>Coaching note<textarea name="note" rows="3" maxlength="400" placeholder="Chest up, slow on the way down">${stepOf([e]) ? ownWords(e.note) : e.note}</textarea></label><label>YouTube link, just for this program<input name="demo" type="url" value="${e.demo}" placeholder="https://"></label><p class="muted small">To set one video for every client, use the Videos page instead.</p><button class="btn">Done</button>${n > 1 ? html`<button type="button" class="btn btn--line" data-do="sameSets">Use these sets and loads in all ${n} weeks</button>` : ''}</form>`); },
   saveMore(f) {
     const url = f.demo.value.trim(), { ph, d, i } = draft.more, e = d.exercises[i]; if (url && !/^https:\/\//.test(url)) throw new Error('The link needs to start with https://');
-    remember(); const v = { note: f.note.value.trim(), demo: url };
+    remember(); const typed = f.note.value.trim(), v = { note: stepOf([e]) && !spotWords(typed) ? joined(spotWords(e.note), typed) : typed, demo: url };
     for (const t of otherDays(ph, d)) { const x = t.exercises[twinAt(d, t.exercises, i)]; if (x) for (const k of ['note', 'demo']) if ((x[k] || '') === (e[k] || '')) x[k] = v[k]; }
     Object.assign(e, v); closeSheet(); redo();
   },

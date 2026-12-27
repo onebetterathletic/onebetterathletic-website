@@ -5,7 +5,7 @@ import { foundingOff, PHOTOS, planWith } from './core.js';
 import { eat, mealRow, totals } from './eat.js';
 import { planFor } from './food.js';
 import { activeWorkout, beginWorkout, FEEL } from './workout.js';
-import { allDays, clampWeek, currentProgram, doneLogs, groupKind, groups, lastWeek, logDate, parseSets, phaseFor, setAmount, strengthHistory, upNext, weekNumber, weekSessions, weeksOnTrack, nextSession } from './training.js';
+import { allDays, clampWeek, currentProgram, doneLogs, groupKind, groups, lastWeek, logDate, phaseFor, scoreText, sessionMins, setAmount, stepOf, strengthHistory, upNext, weekNumber, weekSessions, weeksOnTrack, nextSession } from './training.js';
 import { bar, chain, closeSheet, empty, go, lineChart, on, render, seg, sheet, spark, toast, trend } from './ui.js';
 import { $, addDays, addMonths, ago, DAYS, dayName, diffDays, firstName, html, icon, LB, monday, money, nice, niceLong, readKg, showKg, sum, today, toDate, weekOf } from './util.js';
 import { watchButton } from './video.js';
@@ -28,8 +28,7 @@ const head = (title, sub = '', back = '') => html`<header class="head">${back ? 
 
 /* ---------- Today ---------- */
 const photoFor = name => /speed|sprint|condition|run|cardio|engine/i.test(name) ? 'speed' : /upper|push|pull|chest|back|shoulder|arm/i.test(name) ? 'upper' : /lower|leg|squat|glute/i.test(name) ? 'lower' : 'full';
-const minutesOf = day => Math.round((8 * 60 + sum(groups(day).map(g => { const plans = g.items.map(e => parseSets(e.sets)); return groupKind(g.items).mins * 60 || Math.max(...plans.map(p => p.length)) * (sum(plans.map(p => Math.max(45, p[0].secs || 0))) + Math.max(...g.items.map(e => e.rest || 0))); }))) / 300) * 5;
-const countOf = day => `${day.exercises.length} ${day.exercises.length === 1 ? 'exercise' : 'exercises'}, about ${minutesOf(day)} min`;
+const countOf = day => `${day.exercises.length} ${day.exercises.length === 1 ? 'exercise' : 'exercises'}, about ${sessionMins(day)} min`;
 
 function hero() {
   const h = new Date().getHours(), prog = program();
@@ -108,7 +107,8 @@ function train() {
     ${track > 1 ? html`<section class="track">${chain(Math.min(track, 12), Math.min(track, 12), `${track} weeks on track`)}<p><b>${track} weeks on track.</b> A week counts when you do at least 80% of your sessions.</p></section>` : ''}
     <section><div class="sec-head"><h2>Past workouts</h2></div>${recent.length ? html`<ul class="card list">${recent.map(l => html`<li><a class="linkrow" href="#/log/${l.id}"><span><b>${l.data.name}</b><span>${nice(logDate(l), { weekday: 'short', day: 'numeric', month: 'short' })}, ${l.data.minutes} min</span></span>${getDoc('reply', 'log:' + l.id) ? html`<em class="pill pill--gold">Reply</em>` : ''}${icon('right', 'go')}</a></li>`)}</ul>` : empty('Nothing here yet', 'Finish your first workout and it will be saved here.')}</section></div>`;
 }
-const exList = day => groups(day).map(g => html`<li class="exgroup">${g.items.length > 1 ? html`<small>${groupKind(g.items).label}${groupKind(g.items).amrap ? '' : ', back to back'}</small>` : ''}${g.items.map(e => html`<div class="exrow"><span><b>${e.name}</b><span>${e.sets}${e.load ? ` · ${e.load}` : ''}</span></span>${watchButton(e)}</div>`)}</li>`);
+const groupLine = items => { const kind = groupKind(items), step = stepOf(items), many = items.length > 1; return many || step || kind.wod ? html`<small>${[many || kind.wod ? kind.label : '', many && !kind.wod ? 'back to back' : '', step ? `new ${many ? 'round' : 'set'} every ${step} min` : ''].filter(Boolean).join(', ').replace(/^n/, 'N')}</small>` : ''; };
+const exList = day => groups(day).map(g => html`<li class="exgroup">${groupLine(g.items)}${g.items.map(e => html`<div class="exrow"><span><b>${e.name}</b><span>${e.sets}${e.load ? ` · ${e.load}` : ''}</span></span>${watchButton(e)}</div>`)}</li>`);
 const routine = (name, text) => text ? html`<section class="card pad routine"><b>${name}</b><ul>${text.split('\n').map(x => html`<li>${x}</li>`)}</ul></section>` : '';
 function dayPreview(id) {
   const prog = program(), up = upNext(S.docs), day = [prog, up].filter(Boolean).flatMap(allDays).find(d => d.id === id);
@@ -119,7 +119,7 @@ function dayPreview(id) {
     ${routine('Warm-up', day.warmup)}<ul class="card list">${exList(day)}</ul>${routine('Cool-down', day.cooldown)}</div>`;
 }
 export function logBody(l, u) {
-  return html`<ul class="card list">${l.data.exercises.map(e => { const s = e.sets.filter(x => x.done); return html`<li class="exlog"><b>${e.name}</b><span class="muted">${e.scheme}</span><div class="chips">${s.length ? s.map(x => html`<span>${x.kg ? html`<b>${showKg(x.kg, u)}</b> x ` : ''}${setAmount(x)}</span>`) : html`<span class="skip">Skipped</span>`}</div></li>`; })}</ul>`;
+  return html`${l.data.scores?.length ? html`<ul class="card list">${l.data.scores.map(x => html`<li class="exlog"><b>${x.name}</b><div class="chips"><span><b>${scoreText(x)}</b></span></div></li>`)}</ul>` : ''}<ul class="card list">${l.data.exercises.map(e => { const s = e.sets.filter(x => x.done); return html`<li class="exlog"><b>${e.name}</b><span class="muted">${e.scheme}</span><div class="chips">${s.length ? s.map(x => html`<span>${x.kg ? html`<b>${showKg(x.kg, u)}</b> x ` : ''}${setAmount(x)}</span>`) : html`<span class="skip">Skipped</span>`}</div></li>`; })}</ul>`;
 }
 export const quote = (who, text, coach) => html`<blockquote class="quote ${coach ? 'quote--coach' : ''}"><b>${who}</b><p>${text}</p></blockquote>`;
 function logScreen(id) {
