@@ -56,8 +56,8 @@ function plate(diet, date) {
   if (date > today()) return html`<section class="plate"><p class="plate-plan"><b>${n0(plan.kcal)}</b> calories planned</p><div class="plate-3">${MACROS.map(m => macroRing(m, plan, g, plan, true))}</div></section>`;
   const t = eaten(diet, date, dayDoc(date)), l = leftOf(t.kcal, g.kcal, plan.kcal);
   return html`<section class="plate"><div class="plate-2">
-      <div>${ring(slices(diet, date, g.kcal), html`<b>${n0(t.kcal)}</b><span>kcal</span>`, `Eaten: ${n0(t.kcal)} of ${n0(g.kcal)} calories`)}<b>Eaten</b></div>
-      <div>${ring([['r-left', l.word === 'over' ? 0 : l.n / (g.kcal || 1)]], html`<b>${n0(l.n)}</b><span>kcal</span>`, `${n0(l.n)} calories ${l.word}`)}<b>${l.word === 'over' ? 'Over' : 'Left'}</b></div></div>
+      <div>${ring(slices(diet, date, g.kcal), html`<b>${n0(t.kcal)}</b><span>kcal eaten</span>`, `Eaten: ${n0(t.kcal)} of ${n0(g.kcal)} calories`)}</div>
+      <div>${ring([['r-left', l.word === 'over' ? 0 : l.n / (g.kcal || 1)]], html`<b>${n0(l.n)}</b><span>kcal ${l.word}</span>`, `${n0(l.n)} calories ${l.word}`)}</div></div>
     <div class="plate-3">${MACROS.map(m => macroRing(m, t, g, plan))}</div></section>`;
 }
 /** The same circles in one small row, for the home page. */

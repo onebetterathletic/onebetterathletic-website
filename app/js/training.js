@@ -150,6 +150,21 @@ export function nextLoad(ex, prev, units = 'kg') {
   return hitAll ? STEP[units] || STEP.kg : null;
 }
 
+/** "50%, 60%, 65% of 1RM" as a number for each set, or null when each set doesn't have its own. */
+export function shares(load, n) {
+  const p = [...String(load || '').matchAll(/(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?\s*%/g)].map(m => (+m[1] + +(m[2] || m[1])) / 2);
+  return n > 1 && p.length === n ? p : null;
+}
+/** The weight to suggest for set `i`. It follows what they've lifted so far today and keeps the climb between sets: by the percentages Calum wrote, or else the way they went up last time. */
+export function suggestKg(ex, i, prev, up = 0, units = 'kg') {
+  const share = shares(ex.load, parseSets(ex.scheme || ex.sets).length), pct = k => share[Math.min(k, share.length - 1)], step = STEP[units] || STEP.kg;
+  const then = k => (prev?.sets[k] || prev?.sets.at(-1))?.kg ?? null, climb = (kg, from) => Math.round(kg * pct(i) / pct(from) / step) * step;
+  let j = i - 1; while (j >= 0 && ex.sets[j].kg == null) j--;
+  if (j >= 0) return share ? climb(ex.sets[j].kg, j) : then(i) != null && then(j) != null ? Math.max(0, ex.sets[j].kg + then(i) - then(j)) : ex.sets[j].kg;
+  if (then(i) == null) return null;
+  return share && i && prev.scheme !== ex.scheme ? climb(then(0) + (up || 0), 0) : then(i) + (up || 0);
+}
+
 export const logDate = l => l.id.slice(0, 10);
 export const e1rm = s => !s.secs && !s.unit && s.kg > 0 && s.reps > 0 && s.reps <= 12 ? s.kg * (1 + (s.reps === 1 ? 0 : s.reps / 30)) : 0;
 export const bestOf = sets => Math.max(0, ...sets.filter(s => s.done).map(e1rm));

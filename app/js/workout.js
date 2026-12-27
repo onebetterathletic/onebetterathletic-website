@@ -3,7 +3,7 @@ import { S, allDocs, getDoc, read, save, write } from './api.js';
 import { can, plan } from './access.js';
 import { closeSheet, go, keepAwake, letSleep, on, render, sheet, toast, bar, chain } from './ui.js';
 import { $, ago, firstName, html, icon, readKg, showKg, sum, today, clamp } from './util.js';
-import { allDays, bestOf, currentProgram, exerciseHistory, groups, lastScore, lastTime, nextLoad, norm, ownWords, parseSets, scoreText, setAmount, timeline, upNext, volume, weekNumber, clampWeek, weekSessions, wodKey, e1rm } from './training.js';
+import { allDays, bestOf, currentProgram, exerciseHistory, groups, lastScore, lastTime, nextLoad, norm, ownWords, parseSets, scoreText, setAmount, suggestKg, timeline, upNext, volume, weekNumber, clampWeek, weekSessions, wodKey, e1rm } from './training.js';
 import { watchButton } from './video.js';
 
 const KEY = 'oba:active';
@@ -40,13 +40,8 @@ function history(e) {
   }
   return seen[e.id];
 }
-/** What we suggest for a set: what they just typed, else last time (plus the step up they earned). */
-function ghost(e, i) {
-  for (let j = i - 1; j >= 0; j--) if (e.sets[j].kg != null) return e.sets[j].kg;
-  const { prev, up } = history(e);
-  const p = prev && (prev.sets[i] || prev.sets.at(-1));
-  return p && p.kg != null ? p.kg + (up || 0) : null;
-}
+/** What we suggest for a set: today's weights so far, else last time (plus the step up they earned). */
+const ghost = (e, i) => { const { prev, up } = history(e); return suggestKg(e, i, prev, up, units()); };
 function lastLine(e) {
   const { prev } = history(e);
   if (!prev) return e.sets.some(s => s.secs || s.unit) || /body\s?weight/i.test(e.load || '') ? 'First time doing this one.' : 'First time doing this one. Start with a weight you can control.';
