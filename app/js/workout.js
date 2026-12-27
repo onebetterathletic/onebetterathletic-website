@@ -4,6 +4,7 @@ import { can, plan } from './access.js';
 import { closeSheet, go, keepAwake, letSleep, on, render, sheet, toast, bar, chain } from './ui.js';
 import { $, ago, firstName, html, icon, readKg, showKg, sum, today, clamp } from './util.js';
 import { allDays, bestOf, currentProgram, exerciseHistory, groups, lastScore, lastTime, nextLoad, norm, ownWords, parseSets, scoreText, setAmount, suggestKg, timeline, upNext, volume, weekNumber, clampWeek, weekSessions, wodKey, e1rm } from './training.js';
+import { filmButton } from './clips.js';
 import { watchButton } from './video.js';
 
 const KEY = 'oba:active';
@@ -104,7 +105,7 @@ function exercise(e) {
       <input id="rp-${e.id}-${i}" class="${s.text?.length > 7 ? 'long' : ''}" inputmode="numeric" autocomplete="off" data-select data-change="setReps" data-i="${i}" aria-label="${e.name}, set ${i + 1}, ${s.secs ? 'seconds' : what.toLowerCase()}" value="${s.got ?? ''}" placeholder="${s.secs || s.reps || (s.text?.length < 10 ? s.text : '–')}">
       ${s.secs && !s.done ? html`<button class="tickbtn go" id="tk-${e.id}-${i}" data-do="startWork" data-i="${i}" aria-label="Start the ${s.secs} second timer for set ${i + 1}">${icon('play')}</button>`
       : html`<button class="tickbtn ${s.done ? 'on' : ''}" id="tk-${e.id}-${i}" data-do="tickSet" data-i="${i}" aria-pressed="${String(s.done)}" aria-label="Set ${i + 1} done">${icon('check')}</button>`}</div>`)}
-    </div><button class="addset" data-do="addSet">${icon('plus')} Add a set</button></article>`;
+    </div><footer><button class="addset" data-do="addSet">${icon('plus')} Add a set</button>${filmButton(e.name)}</footer></article>`;
 }
 
 /* timer */

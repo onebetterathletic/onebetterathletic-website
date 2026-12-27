@@ -27,6 +27,13 @@ Clients never sign themselves up. The coach adds them and sends the invite link.
 - The saved programs and diet plans live in the database only. This repository is public, so don't add them here.
 - For every change to the app, raise the release number in `index.html` (2 places) and `sw.js`, and add new files to the list in `sw.js`.
 
+## Form videos
+
+- Clients on a plan with `form` film a lift, the phone makes it smaller (`js/shrink.js`, with Mediabunny in `js/clip-tools.js`), and the server keeps it in an R2 bucket bound as `VIDEOS`, Production only. The bucket is private: videos only play through `/api/clip/<id>`, signed in.
+- It must stay inside Cloudflare's free 10 GB. The limits are `CLIP` in `js/core.js`: 60 seconds and 30 MB a clip, 10 clips a client, 30 days, 5 GB in all. The `clips` table has a row for every video that is stored or on its way, and one SQL statement checks the limits and saves the place, so uploads at the same moment can't go over.
+- Videos go when they're 30 days old. The bucket also has its own rule that deletes anything older than 31 days, in case nobody opens the app.
+- To rebuild `clip-tools.js`: bundle the names `shrink.js` uses from the `mediabunny` package with esbuild (`--bundle --format=esm --minify`), and keep the licence line at the top.
+
 ## Test locally
 
-`npx wrangler pages dev . --d1 DB` for the real thing, or any static file server for the demo.
+`npx wrangler pages dev . --d1 DB --r2 VIDEOS` for the real thing, or any static file server for the demo.

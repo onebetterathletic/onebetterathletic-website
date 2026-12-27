@@ -1,6 +1,7 @@
 // Coaching app API. Needs a D1 database bound as DB (see app/README.md).
 // Without the binding it answers 503 "not_set_up" and the app shows its demo.
-import { handle, ApiError } from '../../app/js/core.js';
+// Form videos need an R2 bucket bound as VIDEOS. The limits that keep it free are CLIP in app/js/core.js.
+import { ApiError, CLIP, clipLanded, handle, mustBeOpen } from '../../app/js/core.js';
 
 const COOKIE = '__Host-oba';
 const SESSION_DAYS = 60;
@@ -42,13 +43,18 @@ const TABLES = [
     updated INTEGER NOT NULL, PRIMARY KEY (owner_id, kind, id)) WITHOUT ROWID`,
   // What Stripe last told us about each customer. at = when the event happened, so a late, older one is ignored.
   'CREATE TABLE IF NOT EXISTS billing (customer TEXT PRIMARY KEY, email TEXT, status TEXT, next TEXT, ends TEXT, at INTEGER NOT NULL)',
+  // One row for every form video taking up space, or about to. A row only goes once its video is deleted, so the sizes always add up to at least what's stored.
+  `CREATE TABLE IF NOT EXISTS clips (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id), size INTEGER NOT NULL, type TEXT NOT NULL, added INTEGER NOT NULL,
+    ready INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL, thumb TEXT NOT NULL DEFAULT '')`,
 ];
 let ready = null; // the tables make themselves the first time a new database is used
 const prepare = db => ready ||= db.batch(TABLES.map(t => db.prepare(t))).catch(e => { ready = null; throw e; });
 
 const row = r => r && ({ id: r.id, role: r.role, name: r.name, email: r.email, status: r.status, joined: r.joined, lastSeen: r.last_seen });
 
-function d1Store(db) {
+const clipRow = r => r && ({ id: r.id, owner: r.owner_id, size: r.size, type: r.type, added: r.added, ready: !!r.ready, data: JSON.parse(r.data), thumb: r.thumb });
+
+function d1Store(db, bucket) {
   return {
     async bills() { return (await db.prepare('SELECT * FROM billing').all()).results; },
     async users() { return (await db.prepare('SELECT * FROM users ORDER BY name').all()).results.map(row); },
@@ -56,11 +62,13 @@ function d1Store(db) {
     async saveUser(u) { await db.prepare('UPDATE users SET name = ?, status = ? WHERE id = ?').bind(u.name, u.status, u.id).run();
       if (u.status === 'archived') await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id).run(); },
     async removeUser(id) {
-      await db.batch(['docs WHERE owner_id', 'sessions WHERE user_id', 'invites WHERE user_id', 'users WHERE id']
+      const { results } = await db.prepare('SELECT id FROM clips WHERE owner_id = ?').bind(id).all();
+      if (results.length) await bucket.delete(results.map(r => r.id));
+      await db.batch(['clips WHERE owner_id', 'docs WHERE owner_id', 'sessions WHERE user_id', 'invites WHERE user_id', 'users WHERE id']
         .map(t => db.prepare(`DELETE FROM ${t} = ?`).bind(id)));
     },
     async docs(owner, from = '') {
-      const { results } = await db.prepare("SELECT kind, id, data, updated FROM docs WHERE owner_id = ? AND kind != 'photo' AND (kind NOT IN ('log', 'day') OR id >= ?)").bind(owner, from).all();
+      const { results } = await db.prepare("SELECT kind, id, data, updated FROM docs WHERE owner_id = ? AND kind NOT IN ('photo', 'clip-thumb') AND (kind NOT IN ('log', 'day') OR id >= ?)").bind(owner, from).all();
       return results.map(r => ({ kind: r.kind, id: r.id, data: JSON.parse(r.data), updated: r.updated }));
     },
     async doc(owner, kind, id) {
@@ -90,6 +98,23 @@ function d1Store(db) {
         .bind(owner, kind, id, JSON.stringify(data), Date.now()).run();
     },
     async del(owner, kind, id) { await db.prepare('DELETE FROM docs WHERE owner_id = ? AND kind = ? AND id = ?').bind(owner, kind, id).run(); },
+    async clip(id) { return clipRow(await db.prepare('SELECT * FROM clips WHERE id = ?').bind(String(id)).first()); },
+    async clips(owner) { return (await db.prepare('SELECT * FROM clips WHERE owner_id = ?').bind(owner).all()).results.map(clipRow); },
+    async clipSpace() { return (await db.prepare('SELECT COALESCE(SUM(size), 0) AS n FROM clips').first()).n; },
+    async oldClips(cut, stale) { return (await db.prepare('SELECT * FROM clips WHERE added < ? OR (ready = 0 AND added < ?)').bind(cut, stale).all()).results.map(clipRow); },
+    /** One statement checks the limits and saves the place, so two uploads at once can't both take the last of the space. */
+    async addClip({ owner, size, type, data, thumb }, limit) {
+      if (!bucket) throw new ApiError(503, 'Form videos aren’t switched on yet.');
+      const id = random(8), r = await db.prepare(`INSERT INTO clips (id, owner_id, size, type, added, ready, data, thumb) SELECT ?1, ?2, ?3, ?4, ?5, 0, ?6, ?7
+        WHERE (SELECT COALESCE(SUM(size), 0) FROM clips) + ?3 <= ?8 AND (SELECT COUNT(*) FROM clips WHERE owner_id = ?2) < ?9`)
+        .bind(id, owner, size, type, Date.now(), JSON.stringify(data), thumb, limit.total, limit.each).run();
+      return r.meta.changes ? id : null;
+    },
+    async removeVideo(id) {
+      if (!bucket) throw new ApiError(503, 'Form videos aren’t switched on yet.');
+      await bucket.delete(id);
+      await db.prepare('DELETE FROM clips WHERE id = ?').bind(id).run();
+    },
   };
 }
 
@@ -176,16 +201,51 @@ async function stripeEvent(request, env) {
   return json({ received: true });
 }
 
+/* ---------- Form videos ---------- */
+/** Takes the video for a place that was just saved. It has to be exactly the size that was promised. */
+async function takeVideo(request, env, store, me, id) {
+  const c = await store.clip(id);
+  if (!c || c.owner !== me.id) throw new ApiError(404, 'That upload timed out. Send the clip again.');
+  if (c.ready) return json({ ok: true }); // it landed last time and only the answer got lost
+  if (!request.body || +request.headers.get('content-length') !== c.size || c.size > CLIP.bytes) throw new ApiError(400, 'That clip didn’t arrive in one piece. Send it again.');
+  const saved = await env.VIDEOS.put(id, request.body, { httpMetadata: { contentType: c.type } });
+  // If its place was given up while it was still uploading, the video can't stay either.
+  const r = saved?.size === c.size && await env.DB.prepare('UPDATE clips SET ready = 1 WHERE id = ? AND ready = 0').bind(id).run();
+  if (!r || !r.meta.changes) { await env.VIDEOS.delete(id); throw new ApiError(400, 'That clip didn’t arrive in one piece. Send it again.'); }
+  await clipLanded(store, c);
+  await env.DB.prepare("UPDATE clips SET thumb = '' WHERE id = ?").bind(id).run();
+  return json({ ok: true });
+}
+/** Plays a video, a piece at a time when the browser asks for that. iPhones always do. */
+async function playVideo(request, env, store, me, id) {
+  const c = await store.clip(id), gone = () => new ApiError(404, 'That clip isn’t there any more.');
+  if (!c || !c.ready || (me.role !== 'coach' && c.owner !== me.id)) throw gone();
+  const headers = { 'content-type': c.type, 'accept-ranges': 'bytes', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-disposition': 'inline' };
+  const m = (request.headers.get('range') || '').match(/^bytes=(\d*)-(\d*)$/);
+  let from = 0, to = c.size - 1;
+  if (m && (m[1] || m[2])) {
+    if (m[1]) { from = +m[1]; if (m[2]) to = Math.min(to, +m[2]); } else from = Math.max(0, c.size - +m[2]);
+    if (from > to) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${c.size}` } });
+    headers['content-range'] = `bytes ${from}-${to}/${c.size}`;
+  }
+  const o = await env.VIDEOS.get(id, { range: { offset: from, length: to - from + 1 } });
+  if (!o) throw gone();
+  return new Response(o.body, { status: headers['content-range'] ? 206 : 200, headers: { ...headers, 'content-length': String(to - from + 1) } });
+}
+
 async function route(request, env) {
   const db = env.DB;
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api/, '');
   const method = request.method;
   if (method === 'POST' && path === '/stripe') return stripeEvent(request, env);
+  const video = path.match(/^\/clip\/([a-f0-9]{16})$/), upload = video && method === 'PUT';
   let body = null;
   if (method !== 'GET') {
     // Other websites can't send this header, so they can't act as a signed-in client.
     if (request.headers.get('x-oba') !== '1') throw new ApiError(403, 'Blocked.');
+  }
+  if (method !== 'GET' && !upload) {
     const text = await request.text();
     if (text.length > 1000000) throw new ApiError(413, 'That is too big to save.');
     try { body = text ? JSON.parse(text) : {}; } catch { throw new ApiError(400, 'Bad request.'); }
@@ -272,12 +332,18 @@ async function route(request, env) {
     return json({ link: await newInvite(db, u.id, url.origin) });
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10), store = d1Store(db, env.VIDEOS);
+  if (method === 'POST' && path === '/clip') await throttle(db, { ['c:' + me.id]: 20 });
+  if (video && (upload || method === 'GET')) {
+    if (!env.VIDEOS) throw new ApiError(503, 'Form videos aren’t switched on yet.');
+    if (me.role !== 'coach' && !(await mustBeOpen(store, me, today)).form) throw new ApiError(403, 'That isn’t part of your plan.');
+    return upload ? takeVideo(request, env, store, me, video[1]) : playVideo(request, env, store, me, video[1]);
+  }
   if (method === 'GET' && path === '/state' && me.lastSeen !== today) {
     await db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').bind(today, me.id).run();
   }
   // Opening the app starts their 60 days again, so nobody who uses it has to sign in twice. Once a day is enough.
   const until = Date.now() + SESSION_DAYS * 864e5, renew = method === 'GET' && path === '/state' && found.expires < until - 864e5;
   if (renew) await db.prepare('UPDATE sessions SET expires = ? WHERE token_hash = ?').bind(until, th).run();
-  return json(await handle(d1Store(db), me, method, path, body, today), 200, renew ? { 'set-cookie': cookie(token, SESSION_DAYS * 86400) } : {});
+  return json(await handle(store, me, method, path, body, today), 200, renew ? { 'set-cookie': cookie(token, SESSION_DAYS * 86400) } : {});
 }

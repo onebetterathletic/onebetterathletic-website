@@ -1,6 +1,7 @@
 // Everything a client sees outside the workout itself.
 import { S, allDocs, call, getDoc, load, save, setLocal } from './api.js';
 import { can, dayDoc, lockedPanel, member, plan, saveDay, units } from './access.js';
+import { clipsOnTrain, formScreen } from './clips.js';
 import { foundingOff, PHOTOS, planWith } from './core.js';
 import { eat, mealRow, mealScreen, nextMeal, nowAt, plateRow, waterCard } from './eat.js';
 import { cookWords } from './cooking.js';
@@ -20,7 +21,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 
 export function clientTabs() {
   if (S.locked) return [{ id: 'you', label: 'You', icon: 'you' }];
-  return [{ id: 'today', label: 'Home', icon: 'today' }, { id: 'train', label: 'Train', icon: 'train', match: ['day', 'log'], locked: !can('train') }, { id: 'eat', label: 'Eat', icon: 'eat', match: ['meal', 'shopping'], locked: !can('eat') },
+  return [{ id: 'today', label: 'Home', icon: 'today' }, { id: 'train', label: 'Train', icon: 'train', match: ['day', 'log', 'form'], locked: !can('train') }, { id: 'eat', label: 'Eat', icon: 'eat', match: ['meal', 'shopping'], locked: !can('eat') },
     { id: 'progress', label: 'Progress', icon: 'progress', match: ['checkin'] }, { id: 'you', label: 'You', icon: 'you', match: ['photos'] }];
 }
 export function clientScreen(path) {
@@ -30,7 +31,7 @@ export function clientScreen(path) {
   if (lastPage === 'meal' && page !== 'meal') letSleep(); // done cooking, so the screen can turn itself off again
   if ((page || 'today') === 'today' && !['today', 'day', 'log'].includes(lastPage)) pick = null;
   lastPage = page || 'today';
-  const screens = { today: todayScreen, train, day: () => dayPreview(a, from), log: () => logScreen(a, from), eat: () => eat(a, from), meal: () => mealScreen(path), shopping: () => eat('shopping'), progress: () => progress(a), checkin, you, photos };
+  const screens = { today: todayScreen, train, day: () => dayPreview(a, from), log: () => logScreen(a, from), form: () => formScreen(a, markSeen), eat: () => eat(a, from), meal: () => mealScreen(path), shopping: () => eat('shopping'), progress: () => progress(a), checkin, you, photos };
   return (screens[page] || todayScreen)();
 }
 const head = (title, sub = '', back = '') => html`<header class="head">${back ? html`<a class="back" href="${back}">${icon('left')} Back</a>` : ''}<h1>${title}</h1>${sub ? html`<p>${sub}</p>` : ''}</header>`;
@@ -111,8 +112,9 @@ function notices() {
   const seen = flag('oba:seen') || '';
   const reply = allDocs('reply').sort((a, b) => b.data.date.localeCompare(a.data.date))[0];
   if (reply && reply.data.date + reply.id > seen && diffDays(reply.data.date, today()) < 10) {
-    const [kind, id] = reply.id.split(':');
-    add('', 'note', 'Calum replied', reply.data.text, kind === 'log' ? `#/log/${id}` : '#/progress/checkins');
+    const [kind, id] = reply.id.split(':'), clip = kind === 'clip' && getDoc('clip', id);
+    if (clip) add('', 'film', `Calum watched your ${clip.exercise}`, reply.data.text, `#/form/${id}`);
+    else add('', 'note', 'Calum replied', reply.data.text, kind === 'log' ? `#/log/${id}` : '#/progress/checkins');
   }
   if (!standalone() && !flag('oba:setup') && matchMedia('(max-width: 800px)').matches) list.push(html`<div class="notice"><button class="notice-main" data-do="install">${icon('plus')}<span><b>Put this on your home screen</b>Then it opens like any other app.</span></button><button class="iconbtn" data-do="hideInstall" aria-label="Hide this">${icon('close')}</button></div>`);
   if (program() && !myDays() && weekNumber(program()) <= lastWeek(program())) { list.push(html`<button class="notice" data-do="askDays">${icon('cal')}<span><b>You train ${daysText(trainDays(perWeek()))}</b>Tap to pick different days.</span>${icon('right', 'go')}</button>`); }
@@ -145,6 +147,7 @@ function train() {
     <section><div class="sec-head"><h2>${ph.name}</h2><span>${wk.done.length} of ${wk.planned.length} done</span></div>
     <ul class="card list">${ph.days.map((d, i) => { const l = wk.isDone(d); return html`<li><a class="linkrow" href="${l ? `#/log/${l.id}` : `#/day/${d.id}`}"><span class="tick ${l ? 'on' : ''}">${l ? icon('check') : i + 1}</span><span><b>${d.name}</b><span>${l ? `Done ${dayName(logDate(l))}, ${l.data.minutes} min` : countOf(d)}</span></span>${icon('right', 'go')}</a></li>`; })}</ul></section>
     ${prog.notes?.length ? html`<details class="card fold"><summary><span><b>How to run this program</b><span>When to add weight, and how supersets work</span></span>${icon('down', 'go')}</summary><ul class="tips pad">${prog.notes.map(x => html`<li>${x}</li>`)}</ul></details>` : ''}
+    ${clipsOnTrain()}
     ${track > 1 ? html`<section class="track">${chain(Math.min(track, 12), Math.min(track, 12), `${track} weeks on track`)}<p><b>${track} weeks on track.</b> A week counts when you do at least 80% of your sessions.</p></section>` : ''}
     <section><div class="sec-head"><h2>Past workouts</h2></div>${recent.length ? html`<ul class="card list">${recent.map(l => html`<li><a class="linkrow" href="#/log/${l.id}"><span><b>${l.data.name}</b><span>${nice(logDate(l), { weekday: 'short', day: 'numeric', month: 'short' })}, ${l.data.minutes} min</span></span>${getDoc('reply', 'log:' + l.id) ? html`<em class="pill pill--gold">Reply</em>` : ''}${icon('right', 'go')}</a></li>`)}</ul>` : empty('Nothing here yet', 'Finish your first workout and it will be saved here.')}</section></div>`;
 }
@@ -234,6 +237,7 @@ function contact() {
   return html`<section><div class="sec-head"><h2>Talk to Calum</h2></div><ul class="card list">
     ${row('checkin', 'Weekly check-in', 'Every Sunday. Calum answers each one.', '#/progress/checkins')}
     ${row('notes', 'Workout notes', `Leave one when you finish a workout. Calum replies ${p.replies}.`, '#/train')}
+    ${row('form', 'Form videos', 'Film a lift. Calum tells you what to fix.', '#/form')}
     ${row('whatsapp', 'WhatsApp', wa ? `Calum replies ${p.replies}.` : 'Calum will add his number here soon.', wa && `https://wa.me/${wa}`, true)}
     ${row('call', 'Weekly video call', 'Thirty minutes a week. Calum sends you the time.', '')}</ul></section>`;
 }

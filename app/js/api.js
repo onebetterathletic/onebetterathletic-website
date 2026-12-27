@@ -1,6 +1,6 @@
 // Talks to the server (or the in-browser demo), keeps a copy on the phone so
 // nothing is lost when the gym has no signal, and sends saved changes when it returns.
-import { demoCall, demoUser } from './demo.js';
+import { demoCall, demoClip, demoUser, demoVideo } from './demo.js';
 import { PACKED, pack, summary, unpack } from './pack.js';
 import { today } from './util.js';
 
@@ -8,7 +8,7 @@ const CACHE = 'oba:cache', OUTBOX = 'oba:outbox';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked: the server copy still saves */ } };
 
-export const S = { demo: false, me: null, docs: [], locked: '', clients: [], templates: [], diets: [], shared: {}, offline: false, pending: 0 };
+export const S = { demo: false, me: null, docs: [], locked: '', clients: [], templates: [], diets: [], shared: {}, space: null, offline: false, pending: 0 };
 
 export class Fail extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
@@ -34,6 +34,24 @@ async function send(method, path, body) {
   if (!isJson || data.error === 'not_set_up') throw new Fail(503, 'not_set_up');
   if (!res.ok) throw new Fail(res.status, data.error || 'Something went wrong.');
   return data;
+}
+
+/** Where a form video plays from. */
+export const clipUrl = id => S.demo ? demoClip(id) : '/api/clip/' + id;
+/** Sends the video itself, once POST /clip has saved its place. progress(0 to 1). */
+export function sendVideo(id, blob, progress, signal) {
+  if (S.demo) return demoVideo(id, blob, progress);
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', '/api/clip/' + id);
+    x.setRequestHeader('x-oba', '1');
+    x.upload.onprogress = e => { if (e.lengthComputable) progress(e.loaded / e.total); };
+    x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch { /* not from our server */ } if (x.status === 200 && d.ok) ok(); else no(new Fail(x.status, d.error || 'Something went wrong. Try again.')); };
+    x.onerror = () => no(new Fail(0, 'No connection right now.'));
+    x.onabort = () => no(new DOMException('Stopped', 'AbortError'));
+    signal.addEventListener('abort', () => x.abort(), { once: true });
+    x.send(blob);
+  });
 }
 
 /** Turns the password into a key on the device. The password itself is never sent. */
@@ -62,7 +80,7 @@ export async function load() {
   }
 }
 function apply(s) {
-  S.me = s.me; S.locked = s.locked || ''; S.shared = s.shared || {};
+  S.me = s.me; S.locked = s.locked || ''; S.shared = s.shared || {}; S.space = s.space || null;
   S.docs = s.docs || []; S.clients = s.clients || [];
   S.templates = (s.templates || []).map(t => ({ ...t, data: summary(t.data) })); S.diets = s.diets || [];
   for (const p of outbox()) if (p.me === S.me.id) setLocal(S.docs, p.kind, p.id, p.data);

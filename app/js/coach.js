@@ -2,7 +2,7 @@
 // Each client's own page lives in profile.js.
 import { S, call, coachSave, load, saveShared } from './api.js';
 import { addNotes, addSpot, blockWith, canMove, joined, markBlocks, place, replaceWeeks, setTiming, takeOut, twinAt, twinDay, weeksOf, withoutDays } from './blocks.js';
-import { FEATURES, PLANS, planWith } from './core.js';
+import { CLIP, FEATURES, PLANS, planWith } from './core.js';
 import { cost, lines, recipeGaps, shoppingList } from './food.js';
 import { quote } from './client.js';
 import { clientSheet, dietPicks, dropSaved, getWhole, GROUPS, hasWhole, LEVELS, programShelves, programTitle, saveDietPlan, saveTemplate, shape, showOnly, wholeDiet, wholeProgram, withoutShelf } from './library.js';
@@ -11,15 +11,16 @@ import { photoOf, PHOTOS, photoUrl, thumb } from './mealpics.js';
 import { summary } from './pack.js';
 import { cellsFromHtml, parseDiet, parseProgram, toText } from './parse.js';
 import { logsIn, profile, showBlock } from './profile.js';
-import { active, avatar, checkinCard, doc, docs, facts, find, flags, notesWaiting, pct, planOf, replyBox, setEditing, signed, statusPill, unanswered } from './roster.js';
+import { clipCard } from './review.js';
+import { active, avatar, checkinCard, clipsWaiting, doc, docs, facts, find, flags, notesWaiting, pct, planOf, replyBox, setEditing, signed, statusPill, unanswered } from './roster.js';
 import { STARTER_DIETS, STARTER_PROGRAMS } from './sample.js';
 import { allDays, blocks, clampWeek, coreLast, currentProgram, groupKind, groups, isCore, lastWeek, logDate, ownWords, phaseFor, plainName, spotWords, stepOf, weekNumber, weeksText } from './training.js';
-import { chain, closeSheet, confirmSheet, empty, go, on, render, route, seg, sheet, toast } from './ui.js';
+import { bar, chain, closeSheet, confirmSheet, empty, go, on, render, route, seg, sheet, toast } from './ui.js';
 import { $, addDays, ago, clone, CURRENCY, diffDays, firstName, html, icon, monday, nice, num, sum, today, uid } from './util.js';
 import { videos } from './videos.js';
 
 export function coachTabs() {
-  const n = sum(active().map(c => unanswered(c).length + notesWaiting(c).length));
+  const n = sum(active().map(c => unanswered(c).length + notesWaiting(c).length + clipsWaiting(c).length));
   return [{ id: 'clients', label: 'Clients', icon: 'clients', match: ['client', 'program', 'diet'] }, { id: 'inbox', label: 'Replies', icon: 'inbox', badge: n || '' }, { id: 'programs', label: 'Programs', icon: 'book', match: ['template', 'dietplan'] },
     { id: 'videos', label: 'Videos', icon: 'play' }, { id: 'settings', label: 'Settings', icon: 'gear' }];
 }
@@ -65,11 +66,13 @@ function inbox() {
   const promise = c => { const p = planOf(c); return p ? html`<p class="muted small">${p.name}: you reply ${p.replies}.</p>` : ''; };
   const cs = active().flatMap(c => unanswered(c).map(x => ({ at: x.data.date || x.id, card: html`<div>${wait(x.data.date || x.id)}${checkinCard(c, x, true)}${promise(c)}</div>` })));
   const ls = active().flatMap(c => notesWaiting(c).map(l => ({ at: logDate(l), card: html`<div>${wait(logDate(l))}<article class="card pad ci"><header class="ci-who">${avatar(c)}<a href="#/client/${c.user.id}"><b>${c.user.name}</b></a><span class="muted">${l.data.name}, ${nice(logDate(l))}</span></header>${quote(firstName(c.user.name), l.data.note)}<button class="linkbtn" data-do="openLog" data-id="${c.user.id}" data-log="${l.id}">See the workout</button>${replyBox(c, 'log:' + l.id)}</article>${promise(c)}</div>` })));
-  const all = [...cs, ...ls].sort((a, b) => a.at.localeCompare(b.at));
-  return html`${head('Replies', all.length ? `${all.length} waiting, oldest first` : 'All caught up')}<div class="page page--wide">${all.length ? html`<div class="replies">${all.map(x => x.card)}</div>` : empty('Nothing waiting', 'New check-ins and workout notes land here.')}</div>`;
+  const vs = active().flatMap(c => clipsWaiting(c).map(x => ({ at: x.data.date, card: html`<div>${wait(x.data.date)}${clipCard(c, x)}${promise(c)}</div>` })));
+  const all = [...cs, ...ls, ...vs].sort((a, b) => a.at.localeCompare(b.at));
+  return html`${head('Replies', all.length ? `${all.length} waiting, oldest first` : 'All caught up')}<div class="page page--wide">${all.length ? html`<div class="replies">${all.map(x => x.card)}</div>` : empty('Nothing waiting', 'New check-ins, workout notes and form videos land here.')}</div>`;
 }
 
 /* ---------- Settings ---------- */
+const gb = n => n < 1e6 ? 'Nothing' : n < 1e8 ? `${Math.round(n / 1e6)} MB` : `${Math.round(n / 1e8) / 10} GB`;
 function settings() {
   const plans = Object.keys(PLANS).map(k => planWith({ plan: k }, S.shared));
   return html`${head('Settings')}<div class="page page--wide"><form data-submit="savePlans" class="card pad stack"><div><h2>What each plan gets</h2><p class="muted">Tick what opens in the app on each plan. Anything left off stays in view with a lock. Tapping it says it isn’t in their plan and which plan has it.</p></div>
@@ -77,7 +80,8 @@ function settings() {
         <tr><th scope="row">How often you reply<small>Clients read it as “Calum replies …”</small></th>${plans.map(p => html`<td><textarea name="${p.key}:replies" rows="3" maxlength="80" aria-label="How often you reply to ${p.name}">${p.replies}</textarea></td>`)}</tr></tbody></table></div><button class="btn">Save plans</button></form>
     <div class="cols"><form data-submit="saveContact" class="card pad stack"><h2>Your links</h2><label>Your WhatsApp number<input name="whatsapp" inputmode="tel" value="${S.shared.whatsapp || ''}" placeholder="+33 6 12 34 56 78"><small>Only clients whose plan has WhatsApp can see it.</small></label>
       <label>Stripe billing page<input name="billing" type="url" value="${S.shared.billing || ''}" placeholder="https://billing.stripe.com/p/login/..."><small>Where clients update their card and get invoices.</small></label><button class="btn">Save links</button></form>
-    <div class="card pad stack"><h2>Your login</h2><p class="muted">${S.me.email}</p>${S.demo ? html`<p class="muted">In the real app you change your password and sign out here.</p>` : html`<button class="btn btn--line" data-do="askPassword">Change my password</button><button class="btn btn--quiet" data-do="signOut">Sign out</button>`}</div></div></div>`;
+    <div class="card pad stack"><h2>Your login</h2><p class="muted">${S.me.email}</p>${S.demo ? html`<p class="muted">In the real app you change your password and sign out here.</p>` : html`<button class="btn btn--line" data-do="askPassword">Change my password</button><button class="btn btn--quiet" data-do="signOut">Sign out</button>`}</div>
+    ${S.space ? html`<div class="card pad stack"><h2>Space for form videos</h2>${bar(S.space.used, S.space.max, 'Space used')}<p><b>${gb(S.space.used)} used</b> of the ${gb(S.space.max)} the app allows itself.</p><p class="muted">Cloudflare gives you 10 GB free, and the app stops taking clips at ${gb(S.space.max)}, so this never costs you anything. Each video deletes itself after ${CLIP.days} days. Your tips stay.</p></div>` : ''}</div></div>`;
 }
 
 /* ---------- Program editor ---------- */
@@ -278,7 +282,7 @@ on({
     await saveShared({ whatsapp: wa, billing }); render(); toast('Saved');
   },
   async archive(el) { const c = find(el.dataset.id); c.user = (await call('PUT', '/client/' + c.user.id, { status: el.dataset.to })).user; render(); toast(el.dataset.to === 'archived' ? 'Archived' : 'Welcome back'); },
-  askDelete(el) { const c = find(el.dataset.id); confirmSheet(`Delete ${c.user.name}?`, 'This removes their login, workouts, food, check-ins and photos for good. It can’t be undone.', 'Delete everything', 'deleteClient', { id: c.user.id }); },
+  askDelete(el) { const c = find(el.dataset.id); confirmSheet(`Delete ${c.user.name}?`, 'This removes their login, workouts, food, check-ins, photos and form videos for good. It can’t be undone.', 'Delete everything', 'deleteClient', { id: c.user.id }); },
   async deleteClient(el) { await call('DELETE', '/client/' + el.dataset.id); S.clients = S.clients.filter(c => c.user.id !== el.dataset.id); closeSheet(); go('#/clients'); toast('Deleted'); },
 
   newTemplate() { draft = null; fresh = false; go('#/template/' + uid()); },
