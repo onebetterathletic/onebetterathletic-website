@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The app · One Better Athletic</title>
+<meta name="description" content="A look inside the One Better app that comes with every coaching plan: your program, every set logged, your meals, recipes, shopping list and weekly check-ins with Calum.">
+<meta property="og:title" content="The One Better app">
+<meta property="og:description" content="Your program, your meals and your check-ins with Calum, in one app on your phone.">
+<meta property="og:image" content="https://onebetterathletic.com/assets/share-app.jpg">
+<meta property="og:url" content="https://onebetterathletic.com/the-app">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+/* Layout: navy hero and footer, cream content bands, one column on phones, two or three on desktop. Single deliberate look (brand colours), not theme-switched. */
+:root {
+  --navy: #111827;
+  --navy-2: #1a2333;
+  --blue: #1F3864;
+  --gold: #C9A227;
+  --gold-ink: #A8861A;
+  --cream: #F5F3EE;
+  --paper: #FFFFFF;
+  --ink: #111827;
+  --ink-soft: #4a5263;
+  --line: #dcd8cd;
+  --line-dark: #2c3547;
+  --muted-dark: #a9b0bf;
+  --display: "Archivo", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "Barlow", "Helvetica Neue", Arial, sans-serif;
+  --radius: 6px;
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; display: block; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+.wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.band { padding-block: 64px; }
+.band--dark { background: var(--navy); color: var(--cream); }
+.band--paper { background: var(--paper); }
+
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
+h2 {
+  font-size: clamp(28px, 5.5vw, 42px);
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+h3 { font-size: 21px; font-weight: 750; font-stretch: 90%; line-height: 1.2; }
+p { margin: 0; }
+.eyebrow {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-ink);
+}
+.band--dark .eyebrow { color: var(--gold); }
+.section-head { display: grid; gap: 12px; max-width: 640px; margin-bottom: 36px; }
+.section-head p { color: var(--ink-soft); }
+.section-head .eyebrow { color: var(--gold-ink); }
+.band--dark .section-head p { color: var(--muted-dark); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-family: var(--display); font-weight: 750; font-size: 15px;
+  letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none;
+  padding: 16px 24px; border-radius: var(--radius); border: 2px solid transparent;
+  transition: transform .15s ease, background-color .15s ease;
+}
+.btn--gold { background: var(--gold); color: var(--navy); }
+.btn--gold:hover { background: #d8b23a; transform: translateY(-1px); }
+.btn--ghost { border-color: var(--line-dark); color: var(--cream); }
+.btn--ghost:hover { border-color: var(--gold); }
+.btn--navy { background: var(--navy); color: var(--cream); }
+.btn--navy:hover { background: var(--blue); }
+
+/* Header: floating pill bar */
+.site-header {
+  position: fixed; z-index: 10;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: max(12px, env(safe-area-inset-left, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  display: flex; justify-content: center; pointer-events: none;
+}
+.nav-pill {
+  pointer-events: auto; width: 100%; max-width: 1040px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(17, 24, 39, 0.08);
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  padding: 8px 8px 8px 18px;
+}
+.nav-pill .logo img { height: 40px; width: auto; }
+.nav-pill .btn { padding: 10px 18px; font-size: 13px; border-radius: 999px; }
+.nav-links { display: none; gap: 28px; font-family: var(--display); font-size: 14px; font-weight: 600; letter-spacing: 0.04em; }
+.nav-links a { color: var(--ink-soft); text-decoration: none; }
+.nav-links a:hover { color: var(--ink); }
+section[id] { scroll-margin-top: 90px; }
+.site-header { flex-direction: column; align-items: center; }
+.nav-right { display: flex; align-items: center; gap: 8px; }
+.menu-btn {
+  width: 42px; height: 42px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper);
+  display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--navy);
+}
+.menu-btn svg { width: 20px; height: 20px; }
+.menu-btn .i-close { display: none; }
+.menu-btn[aria-expanded="true"] .i-open { display: none; }
+.menu-btn[aria-expanded="true"] .i-close { display: block; }
+.mobile-menu {
+  pointer-events: auto; width: 100%; max-width: 1040px; margin-top: 8px;
+  background: var(--paper); border: 1px solid rgba(17, 24, 39, 0.08);
+  border-radius: 22px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  padding: 8px; display: grid;
+}
+.mobile-menu a {
+  font-family: var(--display); font-weight: 700; font-size: 17px; color: var(--ink); text-decoration: none;
+  padding: 14px 16px; border-radius: 14px;
+}
+.mobile-menu a:hover, .mobile-menu a:focus-visible { background: var(--cream); }
+.mobile-menu[hidden] { display: none; }
+@media (min-width: 900px) { .menu-btn, .mobile-menu { display: none !important; } }
+
+
+/* Footer */
+.site-footer { background: var(--navy); color: var(--muted-dark); font-size: 15px; border-top: 1px solid var(--line-dark); }
+.foot-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px 24px; padding-block: 56px 40px; }
+.foot-brand { grid-column: 1 / -1; display: grid; gap: 16px; align-content: start; justify-items: start; }
+.foot-brand img { height: 44px; width: auto; }
+.foot-brand p { max-width: 24em; }
+.foot-h { font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); margin-bottom: 14px; }
+.foot-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.site-footer a { color: var(--cream); text-decoration: none; }
+.site-footer a:hover { color: var(--gold); }
+.foot-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-block: 20px 28px; border-top: 1px solid var(--line-dark); font-size: 14px; }
+.foot-bottom-wrap { padding-block: 0; }
+@media (min-width: 720px) {
+  .foot-top { grid-template-columns: 2fr 1fr 1fr; padding-block: 72px 48px; }
+  .foot-brand { grid-column: auto; }
+}
+
+@media (min-width: 900px) {
+  .nav-links { display: flex; }
+  .nav-pill { padding-left: 24px; }
+  .nav-pill .logo img { height: 46px; }
+}
+.nav-links a[aria-current="page"], .mobile-menu a[aria-current="page"] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
+/* Hero: words, then three phones */
+.hero { background: var(--navy); color: var(--cream); padding-block: 116px 0; overflow: hidden; position: relative; isolation: isolate; }
+.hero::before { content: ""; position: absolute; inset: auto -20% -30% -20%; height: 60%; background: radial-gradient(closest-side, rgba(201, 162, 39, 0.22), rgba(201, 162, 39, 0)); z-index: -1; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+.hero-copy { display: grid; gap: 22px; justify-items: start; }
+.hero .eyebrow { color: var(--gold); }
+.hero h1 { font-size: clamp(40px, 11vw, 84px); font-weight: 900; font-stretch: 72%; font-style: italic; line-height: 0.95; text-transform: uppercase; letter-spacing: -0.01em; max-width: 12ch; }
+.hero h1 em { font-style: italic; color: var(--gold); }
+.hero .lede { font-size: 19px; color: rgba(245, 243, 238, 0.88); max-width: 26em; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.hero-phones { display: flex; justify-content: center; align-items: center; padding-block: 8px 64px; }
+.hero-phones .phone--main { --w: min(44vw, 290px); position: relative; z-index: 2; }
+.hero-phones .phone--side { --w: min(34vw, 232px); }
+.hero-phones .phone--side:first-child { margin-right: -14%; }
+.hero-phones .phone--side:last-child { margin-left: -14%; }
+.hero-phones .phone--main .phone-body { box-shadow: inset 0 0 0 1px #3a4357, inset 0 0 0 calc(var(--w) * 0.009) #1c2230, 0 40px 80px -20px rgba(0, 0, 0, 0.7); }
+
+/* An iPhone drawn in CSS around each screenshot (390 x 844 points) */
+.phone { --w: 250px; width: var(--w); flex: none; margin: 0; }
+.phone-body { padding: calc(var(--w) * 0.032); border-radius: calc(var(--w) * 0.17); background: #07090e; box-shadow: inset 0 0 0 1px #3a4357, inset 0 0 0 calc(var(--w) * 0.009) #1c2230, 0 30px 60px -24px rgba(0, 0, 0, 0.55); }
+.screen { position: relative; aspect-ratio: 390 / 844; border-radius: calc(var(--w) * 0.14); overflow: hidden; display: grid; grid-template-rows: 47fr 763fr 34fr; background: var(--bot, #fff); }
+.screen::before { content: ""; position: absolute; z-index: 2; top: 1.3%; left: 50%; width: 31%; height: 4.4%; transform: translateX(-50%); border-radius: 999px; background: #000; }
+.screen img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sbar { background: var(--top, #fff); color: #111827; display: flex; align-items: center; justify-content: space-between; padding: 0 7.5% 0 10%; font: 600 calc(var(--w) * 0.044) / 1 -apple-system, "SF Pro Text", "Helvetica Neue", var(--body); letter-spacing: 0.01em; }
+.sbar svg { width: calc(var(--w) * 0.17); height: calc(var(--w) * 0.031); fill: currentColor; }
+.hbar { background: var(--bot, #fff); position: relative; }
+.hbar::after { content: ""; position: absolute; left: 50%; top: 52%; width: 35%; height: calc(var(--w) * 0.013); transform: translate(-50%, -50%); border-radius: 999px; background: #111827; }
+.phone[data-dark] .sbar, .phone[data-dark-top] .sbar { color: #fff; }
+.phone[data-dark] .hbar::after { background: #fff; }
+.phone figcaption { margin-top: 14px; text-align: center; font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+.band--dark .phone figcaption { color: var(--muted-dark); }
+
+/* Feature bands: words, then a row of phones you can swipe */
+.feat-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.feat-copy { display: grid; gap: 14px; max-width: 34em; }
+.feat h2 { font-size: clamp(36px, 10vw, 64px); font-weight: 900; font-stretch: 72%; font-style: italic; line-height: 0.95; }
+.feat h2 em { font-style: italic; color: var(--gold-ink); }
+.band--dark.feat h2 em { color: var(--gold); }
+.feat-copy p { color: var(--ink-soft); font-size: 18px; }
+.band--dark .feat-copy p { color: rgba(245, 243, 238, 0.82); }
+.feat-copy .swipe { font-family: var(--display); font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-ink); }
+.band--dark .feat-copy .swipe { color: var(--gold); }
+.strip { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin-inline: calc(-1 * max(20px, env(safe-area-inset-left, 0px))); padding: 6px max(20px, env(safe-area-inset-left, 0px)) 10px; }
+.strip::-webkit-scrollbar { display: none; }
+.strip .phone { --w: min(66vw, 270px); scroll-snap-align: center; }
+.strip--1 { justify-content: center; overflow: visible; }
+
+/* Good to know */
+.facts { margin: 0; display: grid; border-top: 1px solid var(--line); }
+.facts div { display: grid; gap: 4px; padding-block: 20px; border-bottom: 1px solid var(--line); }
+.facts dt { font-family: var(--display); font-weight: 750; font-stretch: 90%; font-size: 19px; }
+.facts dd { margin: 0; color: var(--ink-soft); max-width: 40em; }
+.facts dd b { color: var(--ink); font-weight: 600; }
+
+/* Closing */
+.closer .wrap { display: grid; gap: 18px; justify-items: start; }
+.closer h2 { font-size: clamp(44px, 11vw, 80px); font-weight: 900; font-stretch: 72%; font-style: italic; line-height: 0.95; }
+.closer h2 em { font-style: italic; color: var(--gold); }
+.closer p { font-size: 18px; color: rgba(245, 243, 238, 0.85); }
+
+@media (min-width: 720px) {
+  .facts div { grid-template-columns: 200px 1fr; gap: 24px; }
+}
+@media (min-width: 900px) {
+  .hero { padding-block: 150px 0; }
+  .hero .wrap { grid-template-columns: 1fr 1fr; align-items: center; gap: 24px; }
+  .hero-phones { padding-block: 0 96px; }
+  .hero-phones .phone--main { --w: 262px; }
+  .hero-phones .phone--side { --w: 204px; }
+  .feat-grid { gap: 48px; }
+  .feat-copy { justify-items: center; text-align: center; margin-inline: auto; }
+  .strip { overflow: visible; margin: 0; padding: 0; justify-content: center; gap: 32px; }
+  .strip .phone { --w: min(260px, 25vw); }
+  .feat-copy .swipe { display: none; }
+}
+
+</style>
+<style>.foot-icons{list-style:none;margin:16px 0 0;padding:0;display:flex;gap:10px}.foot-icons a{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.22);color:#F5F3EE;display:grid;place-items:center;transition:background-color .15s ease,color .15s ease}.foot-icons a:hover{background:#C9A227;border-color:#C9A227;color:#111827}.foot-icons svg{width:16px;height:16px}</style>
+<style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}h1,h2,h3,p,li,a,span,label{overflow-wrap:break-word}.foot-col ul{grid-template-columns:minmax(0,1fr)}.foot-col li{min-width:0;overflow-wrap:anywhere}</style>
+<body>
+
+<header class="site-header">
+  <div class="nav-pill">
+    <a class="logo" href="index.html" aria-label="One Better Athletic home"><img src="assets/oba-horizontal_on-light.svg" alt="One Better Athletic"></a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="index.html#who">Who it's for</a>
+      <a href="index.html#how">How it works</a>
+      <a href="the-app.html" aria-current="page">The app</a>
+      <a href="index.html#coaching">Pricing</a>
+      <a href="faq.html">FAQ</a>
+      <a href="index.html#contact">Get in touch</a>
+    </nav>
+    <div class="nav-right">
+      <button class="menu-btn" type="button" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu">
+        <svg class="i-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="i-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <a class="btn btn--navy" href="https://ig.me/m/onebetterathletic" target="_blank" rel="noopener">Apply</a>
+    </div>
+  </div>
+  <nav class="mobile-menu" id="mobile-menu" aria-label="Sections" hidden>
+      <a href="index.html#who">Who it's for</a>
+      <a href="index.html#how">How it works</a>
+      <a href="the-app.html" aria-current="page">The app</a>
+      <a href="index.html#coaching">Pricing</a>
+      <a href="faq.html">FAQ</a>
+      <a href="index.html#contact">Get in touch</a>
+    </nav>
+</header>
+
+<main id="top">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="sbi" viewBox="0 0 66 12"><rect x="0" y="7.5" width="3" height="4" rx="1"/><rect x="4.6" y="5.5" width="3" height="6" rx="1"/><rect x="9.2" y="3" width="3" height="8.5" rx="1"/><rect x="13.8" y="0.5" width="3" height="11" rx="1"/><path d="M28.5 11.5l-2.3-2.7a3.6 3.6 0 0 1 4.6 0z"/><path d="M24.4 6.9a6.4 6.4 0 0 1 8.2 0l-1.3 1.5a4.4 4.4 0 0 0-5.6 0z"/><path d="M22 4.1a10 10 0 0 1 13 0l-1.3 1.5a8 8 0 0 0-10.4 0z"/><rect x="40.5" y="0.75" width="22" height="10.5" rx="3.2" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.1"/><rect x="42.4" y="2.6" width="18.2" height="6.8" rx="1.7"/><path d="M64 4.3c.9.2 1.5.9 1.5 1.7s-.6 1.5-1.5 1.7z" opacity=".45"/></symbol>
+</svg>
+
+  <section class="hero" id="app-hero">
+    <div class="wrap">
+      <div class="hero-copy">
+        <p class="eyebrow">Comes with every plan</p>
+        <h1>Your coaching, <em>in your pocket.</em></h1>
+        <p class="lede">Your program, your meals and your check-ins with me, in one app on your phone. Open it and today is right there.</p>
+        <div class="cta-row">
+          <a class="btn btn--gold" href="index.html#coaching">See the plans</a>
+          <a class="btn btn--ghost" href="#train">Look inside</a>
+        </div>
+      </div>
+      <div class="hero-phones" aria-hidden="true">
+        <figure class="phone phone--side" style="--top:#f5f3ee;--bot:#ffffff"><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-weight.webp" alt="" width="780" height="1526"><div class="hbar"></div></div></div></figure>
+        <figure class="phone phone--main" style="--top:#f5f3ee;--bot:#ffffff"><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-eat.webp" alt="" width="780" height="1526" fetchpriority="high"><div class="hbar"></div></div></div></figure>
+        <figure class="phone phone--side" style="--top:#0b101a;--bot:#151d2b" data-dark><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-workout.webp" alt="" width="780" height="1526"><div class="hbar"></div></div></div></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band--dark feat" id="train">
+    <div class="wrap feat-grid">
+      <div class="feat-copy">
+        <p class="eyebrow">Train</p>
+        <h2>Every set, <em>logged</em></h2>
+        <p>Your program is laid out week by week, so you always know what's next. In a workout, last time's weights are right there. Tick off each set as you go, and tap Watch for a demo video of every exercise.</p>
+        <p class="swipe">Swipe to see more <span aria-hidden="true">→</span></p>
+      </div>
+      <div class="strip">
+        <figure class="phone" style="--top:#f5f3ee;--bot:#ffffff"><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-train.webp" alt="The Train tab: an 8-week program on week 5, with this week's sessions and which are done" width="780" height="1526" loading="lazy"><div class="hbar"></div></div></div><figcaption>Your program, week by week</figcaption></figure>
+        <figure class="phone" style="--top:#0b101a;--bot:#151d2b" data-dark><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-workout.webp" alt="A workout in progress in dark mode: incline barbell bench with last time's weights, two sets ticked off and a Watch button for the demo video" width="780" height="1526" loading="lazy"><div class="hbar"></div></div></div><figcaption>Mid-workout, in dark mode</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band--paper feat" id="eat">
+    <div class="wrap feat-grid">
+      <div class="feat-copy">
+        <p class="eyebrow">Eat</p>
+        <h2>Meals you'll <em>actually eat</em></h2>
+        <p>Tick off your meals and watch your calories and protein add up. Every recipe has every ingredient and every step, and your shopping list is done for you.</p>
+        <p class="swipe">Swipe to see more <span aria-hidden="true">→</span></p>
+      </div>
+      <div class="strip">
+        <figure class="phone" style="--top:#f5f3ee;--bot:#ffffff"><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-eat.webp" alt="Today's meals: calories and protein so far, with breakfast ticked off" width="780" height="1526" loading="lazy"><div class="hbar"></div></div></div><figcaption>Today's meals</figcaption></figure>
+        <figure class="phone" style="--top:#696b6f;--bot:#f5f3ee"><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-recipe.webp" alt="A recipe for protein overnight oats with calories, protein, carbs and fat, a serves picker and every ingredient" width="780" height="1526" loading="lazy"><div class="hbar"></div></div></div><figcaption>Every recipe, step by step</figcaption></figure>
+        <figure class="phone" style="--top:#f5f3ee;--bot:#ffffff"><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-shopping.webp" alt="The weekly shopping list, sorted into sections, with three items ticked off" width="780" height="1526" loading="lazy"><div class="hbar"></div></div></div><figcaption>Your shopping list</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="band feat" id="progress">
+    <div class="wrap feat-grid">
+      <div class="feat-copy">
+        <p class="eyebrow">Progress</p>
+        <h2>See it <em>working</em></h2>
+        <p>Your weight trend and your strength, tracked week to week. Every Sunday you do a quick check-in, and I reply to you in the app.</p>
+        <p class="swipe">Swipe to see more <span aria-hidden="true">→</span></p>
+      </div>
+      <div class="strip">
+        <figure class="phone" style="--top:#f5f3ee;--bot:#ffffff"><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-weight.webp" alt="A weight chart showing the 7-day average, down 7.1 kg since the start" width="780" height="1526" loading="lazy"><div class="hbar"></div></div></div><figcaption>Your weight trend</figcaption></figure>
+        <figure class="phone" style="--top:#f5f3ee;--bot:#ffffff"><div class="phone-body"><div class="screen"><div class="sbar"><span>9:41</span><svg><use href="#sbi"/></svg></div><img src="assets/app/app-checkins.webp" alt="A weekly check-in with sleep, energy, hunger and stress, and a reply from Calum" width="780" height="1526" loading="lazy"><div class="hbar"></div></div></div><figcaption>Weekly check-ins, with my replies</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band--paper" id="good-to-know">
+    <div class="wrap">
+      <div class="section-head"><h2>Good to know</h2></div>
+      <dl class="facts">
+        <div><dt>No app store</dt><dd>It opens in your phone's browser. Add it to your home screen and it opens like any other app, on iPhone or Android.</dd></div>
+        <div><dt>What's in it</dt><dd>That depends on your plan. <b>Training Only</b> gets the training and check-ins. <b>Nutrition Only</b> gets the food and check-ins. <b>Athlete Performance</b> gets all of it.</dd></div>
+        <div><dt>The screens above</dt><dd>They're from a demo with a made-up client. Yours will have your own program, meals and numbers.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="band band--dark closer">
+    <div class="wrap">
+      <h2>Ready to <em>start?</em></h2>
+      <p>Every plan comes with the app.</p>
+      <a class="btn btn--gold" href="index.html#coaching">See the plans</a>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap foot-top">
+    <div class="foot-brand">
+      <img src="assets/oba-horizontal_on-dark.svg" alt="One Better Athletic">
+      <p>1-on-1 online coaching in strength, conditioning and nutrition.</p>
+      <ul class="foot-icons" aria-label="Social media and email">
+          <li><a href="https://www.instagram.com/onebetterathletic/" target="_blank" rel="noopener" aria-label="Instagram @onebetterathletic" title="Instagram @onebetterathletic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="4.3" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="17.6" cy="6.4" r="1.3" fill="currentColor"/></svg></a></li>
+          <li><a href="https://www.tiktok.com/@calumgahan" target="_blank" rel="noopener" aria-label="TikTok @calumgahan" title="TikTok @calumgahan"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></a></li>
+          <li><a href="https://www.youtube.com/@calumgahan" target="_blank" rel="noopener" aria-label="YouTube @calumgahan" title="YouTube @calumgahan"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg></a></li>
+          <li><a href="mailto:calgahan@gmail.com" aria-label="Email calgahan@gmail.com" title="Email calgahan@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3 5.5h18v13H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3.5 6l8.5 7 8.5-7"/></svg></a></li>
+        </ul>
+    </div>
+    <nav class="foot-col" aria-label="Footer">
+      <p class="foot-h">Explore</p>
+      <ul>
+        <li><a href="index.html#who">Who it's for</a></li>
+        <li><a href="index.html#how">How it works</a></li>
+        <li><a href="the-app.html">The app</a></li>
+        <li><a href="index.html#coaching">Pricing</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+      </ul>
+    </nav>
+    <div class="foot-col">
+      <p class="foot-h">Contact</p>
+      <ul>
+        <li><a href="index.html#contact">Get in touch</a></li>
+        <li><a href="review.html">Leave a review</a></li>
+        <li><a href="https://www.instagram.com/onebetterathletic/" target="_blank" rel="noopener">Instagram @onebetterathletic</a></li>
+        <li><a href="mailto:calgahan@gmail.com">Email calgahan@gmail.com</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap foot-bottom-wrap">
+    <div class="foot-bottom">
+      <span>© 2026 One Better Athletic · <a href="terms-of-service.html">Terms</a> · <a href="privacy-policy.html">Privacy</a> · <a href="cancel.html">Cancel my plan</a></span>
+      <a href="#top">Back to top ↑</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var btn = document.getElementById('menu-btn');
+  var menu = document.getElementById('mobile-menu');
+  if (!btn || !menu) return;
+  function set(open) { menu.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }
+  btn.addEventListener('click', function () { set(menu.hidden); });
+  menu.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function () { set(false); }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') set(false); });
+  document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) set(false); });
+})();
+</script>
+</body>
+</html>
