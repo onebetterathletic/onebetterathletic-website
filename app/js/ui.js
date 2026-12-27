@@ -48,8 +48,11 @@ export function sheet(title, body, { wide = false } = {}) {
   if (!d.open) d.showModal();
   d.scrollTop = 0;
 }
-export const closeSheet = () => { const d = $('#sheet'); if (d.open) d.close(); };
+/** Closing only hides the panel, and a hidden video keeps talking, so the player goes too. */
+const stopVideo = () => { const d = $('#sheet'); if (!d.open) for (const f of d.querySelectorAll('iframe')) f.remove(); };
+export const closeSheet = () => { const d = $('#sheet'); if (d.open) d.close(); stopVideo(); };
 on({ closeSheet });
+$('#sheet').addEventListener('close', stopVideo); // Esc and the phone's back button close it without asking us
 $('#sheet').addEventListener('click', ev => { if (ev.target.id === 'sheet') closeSheet(); });
 
 let toastTimer;
