@@ -1,5 +1,5 @@
 // Reading a meal plan: what's on today, totals, shopping list.
-import { DAYS, dayName, sum, weekOf } from './util.js';
+import { addDays, DAYS, dayName, sum, weekOf } from './util.js';
 
 export const mealById = (diet, id) => diet.meals.find(m => m.id === id);
 export function planFor(diet, date, day) {
@@ -20,6 +20,28 @@ export function adherence(diet, date, day) {
   const p = planFor(diet, date, day);
   return p.length ? p.filter(x => x.done).length / p.length : 0;
 }
+/* Roughly when each meal is eaten, in hours. The ones with other names sit between their neighbours. */
+const CLOCK = [[/breakfast|brekk/i, 7.5], [/smoko|morning tea|mid.?morning/i, 10], [/lunch/i, 12.5], [/arvo|afternoon/i, 15.5], [/dinner|\btea$/i, 18.5], [/pre.?bed|before bed|supper|treat|dessert/i, 20.5]];
+export function mealTimes(slots) {
+  const n = slots.length, even = slots.map((_, i) => n < 2 ? 12 : 7.5 + i * 12.5 / (n - 1));
+  const at = slots.map(s => CLOCK.find(c => c[0].test(s))?.[1] ?? null);
+  if (at.every(t => t == null)) return even;
+  at.forEach((t, i) => { if (t != null) return; let j = i; while (j < n && at[j] == null) j++; const before = i ? at[i - 1] : 5, after = j < n ? at[j] : 22; at[i] = before + (after - before) / (j - i + 1); });
+  return at.every((t, i) => !i || t > at[i - 1]) ? at : even;
+}
+/** The meal they should be up to at this time of day (in hours), and any before it they haven't ticked. */
+export function upTo(diet, date, day, hour) {
+  const meals = planFor(diet, date, day), at = mealTimes(meals.map(m => m.slot)), left = meals.filter(m => !m.done);
+  let now = 0; meals.forEach((_, i) => { if (i && hour >= (at[i - 1] + at[i]) / 2) now = i; });
+  const next = left.find(m => meals.indexOf(m) >= now) || left.at(-1) || null, i = meals.indexOf(next);
+  return { meals, next, when: i === now ? 'now' : i > now ? 'later' : 'missed', behind: left.filter(m => meals.indexOf(m) < i), done: meals.length - left.length };
+}
+/** Days in a row with at least 80% of the meals ticked. Today only counts once it's there. */
+export function streak(diet, date, dayAt) {
+  const good = d => adherence(diet, d, dayAt(d)) >= 0.8; let n = good(date) ? 1 : 0;
+  for (let d = addDays(date, -1); n < 366 && good(d); d = addDays(d, -1)) n++;
+  return n;
+}
 const NOT_BOUGHT = /^((cold|hot|warm|boiling) )?water\b|^ice\b/i; // comes out of the tap
 const FRACTION = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
 const PLURAL = { cup: 'cups', slice: 'slices', scoop: 'scoops', bunch: 'bunches', tin: 'tins', tub: 'tubs', clove: 'cloves', handful: 'handfuls', punnet: 'punnets', pouch: 'pouches', can: 'cans', sachet: 'sachets' };
@@ -35,7 +57,7 @@ export function readIngredient(line) {
   unit = Object.keys(PLURAL).find(k => unit === k || unit === PLURAL[k]) || unit;
   return { n, unit, rest };
 }
-export function shopping(diet) {
+export function shopping(diet, people = 1) {
   const count = new Map(), items = new Map();
   for (const d of DAYS) for (const slot of diet.slots) {
     const id = diet.week?.[d]?.[slot] || diet.meals.find(m => m.slot === slot)?.id;
@@ -49,7 +71,7 @@ export function shopping(diet) {
       x.rest = x.rest.replace(/\s*\([^)]*\)/g, '').replace(/^pinch of /i, '').replace(/, (uncooked|cooked|chopped|diced|sliced|grated|drained|cooled)\b.*$/i, '').trim(); // the shop doesn't need to know how it's cut
       if (NOT_BOUGHT.test(x.rest)) continue;
       const key = `${x.unit}|${singular(x.rest.toLowerCase())}`, had = items.get(key) || { key, ...x, n: 0, meals: [] };
-      had.n += x.n * times;
+      had.n += x.n * times * people;
       if (!had.meals.includes(meal.name)) had.meals.push(meal.name);
       items.set(key, had);
     }
@@ -62,13 +84,13 @@ const AISLES = [
   ['Dairy', /\bmilk\b|yoghurt|yogurt|cheese|butter|\bcream|feta/i],
   ['Pantry', /peanut butter|oil|sauce|honey|salt|pepper\b|spice|seasoning|whey|protein|cocoa|stock|vinegar|mayo|salsa|jam\b|syrup|nuts|almond|oats|\btin|cinnamon|paprika|cumin|coffee|splenda|stevia|sugar|xanthan|passata|kernels|drink|rice cakes|bubbles|flour|\bbeans\b(?!.*fresh)|lentils|chickpeas/i],
   ['Bread, rice & pasta', /bread|sourdough|wrap|tortilla|rice|pasta|noodle|bagel|roll|crispbread|couscous/i], ['Fruit & veg', /./]];
-/** The week's shopping by aisle. Uses the list Calum wrote when there is one, and otherwise adds it up from the meals. */
-export function shoppingList(diet) {
+/** The week's shopping by aisle. Uses the list Calum wrote when there is one, and otherwise adds it up from the meals. For more people it's that many times over. */
+export function shoppingList(diet, people = 1) {
   if (diet.shopping?.groups?.length) {
-    const read = g => g.items.map(i => ({ key: i.name.toLowerCase(), ...i }));
-    return { note: diet.shopping.note || '', groups: diet.shopping.groups.map(g => ({ name: g.name, items: read(g) })), pantry: read({ items: diet.shopping.pantry || [] }), written: true };
+    const read = (g, k = 1) => g.items.map(i => ({ key: i.name.toLowerCase(), ...i, ...(k > 1 && { buy: i.buy && moreOf(i.buy, k), price: i.price * k }) }));
+    return { note: diet.shopping.note || '', groups: diet.shopping.groups.map(g => ({ name: g.name, items: read(g, people) })), pantry: read({ items: diet.shopping.pantry || [] }), written: true };
   }
-  const all = shopping(diet).map(x => ({ key: x.key, name: x.name, buy: x.amount, used: x.meals.join(', '), aisle: AISLES.find(a => a[1].test(x.name))[0] }));
+  const all = shopping(diet, people).map(x => ({ key: x.key, name: x.name, buy: x.amount, used: x.meals.join(', '), aisle: AISLES.find(a => a[1].test(x.name))[0] }));
   return { note: '', groups: ['Meat & fish', 'Dairy', 'Fruit & veg', 'Frozen', 'Bread, rice & pasta', 'Pantry'].map(name => ({ name, items: all.filter(x => x.aisle === name) })).filter(g => g.items.length), pantry: [], written: false };
 }
 export const cost = items => sum(items.map(i => +i.price || 0));
@@ -88,6 +110,19 @@ export function scaleLine(line, k) {
   else if (!x.unit && n <= 1 && v > 1) { const [name, ...more] = rest.split(','); const w = name.split(' '); w[w.length - 1] = many(w.at(-1)); rest = [w.join(' '), ...more].join(','); }
   return `${pretty(v)} ${rest}${inside ? ' ' + inside : ''}`;
 }
+/** "500 g" for two people is "2 x 500 g", and "7" is "14". */
+const moreOf = (buy, k) => /^\d+$/.test(buy.trim()) ? String(+buy * k) : /^\d+ x /.test(buy) ? buy.replace(/^\d+/, n => n * k) : `${k} x ${buy}`;
+/** "180 g chicken breast, diced (about 1)" as { amount: "180 g", name: "Chicken breast, diced", more: "about 1" }, for `k` serves. */
+export function amountOf(line, k = 1) {
+  const s = scaleLine(line, k), at = s.indexOf('('), main = (at < 0 ? s : s.slice(0, at)).trim(), more = at < 0 ? '' : s.slice(at).replace(/^\(|\)$/g, '').replace(/\)\s*$/, '');
+  const m = main.match(/^(\d+(?:\.\d+)?\s*[½¼¾⅓⅔]?|[½¼¾⅓⅔])\s*(x\s*\d+(?:\.\d+)?\s*(?:g|ml|kg|L)\b)?\s*((?:kg|g|ml|l|tbsp|tsp|cups?|slices?|scoops?|bunch(?:es)?|tins?|tubs?|cloves?|handfuls?|punnets?|pouch(?:es)?|cans?|sachets?)\b)?\s*(?:of\s+)?(.*)$/i);
+  const cap = t => t ? t[0].toUpperCase() + t.slice(1) : '';
+  if (!m || !m[4]) return { amount: '', name: cap(main), more };
+  const big = +m[1] >= 1000 && { g: 'kg', ml: 'L' }[m[3]]; // 1200 g reads better as 1.2 kg
+  return { amount: big ? `${tidyNumber(m[1] / 1000)} ${big}` : [m[1].replace(/\s+/g, ''), m[2], m[3]].filter(Boolean).join(' '), name: cap(m[4]), more };
+}
+/** A step for `k` serves. Only amounts written as "100 ml of water" change with it. */
+export const scaleStep = (step, k) => k === 1 ? step : step.replace(/(\d+(?:\.\d+)?) (g|ml) of /g, (_, n, u) => n * k >= 1000 ? `${tidyNumber(n * k / 1000)} ${u === 'g' ? 'kg' : 'L'} of ` : `${tidyNumber(n * k)} ${u} of `);
 /** What the Diet tab needs to know without opening the whole plan. */
 export const dietSummary = d => ({ name: d.name || '', about: d.about || '', targets: d.targets || {}, meals: d.meals?.length || 0 });
 export const lines = t => String(t || '').split('\n').map(s => s.trim()).filter(Boolean);

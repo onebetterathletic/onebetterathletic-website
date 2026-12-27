@@ -2,10 +2,11 @@
 import { S, allDocs, call, getDoc } from './api.js';
 import { lockReason, PLANS, FEATURES, planWith } from './core.js';
 import { adherence } from './food.js';
-import { answers, membershipFacts, photosNeeded, quote, weights } from './client.js';
+import { answers, membershipFacts, photosNeeded, quote } from './client.js';
 import { completion, currentProgram, doneLogs, lastWeek, logDate, strengthGain, upNext, weekNumber, weekSessions } from './training.js';
 import { render, toast, trend } from './ui.js';
 import { $, addDays, diffDays, firstName, html, initials, nice, sum, today } from './util.js';
+import { weights } from './weight.js';
 
 export const active = () => S.clients.filter(c => c.user.status !== 'archived');
 export const find = id => S.clients.find(c => c.user.id === id);

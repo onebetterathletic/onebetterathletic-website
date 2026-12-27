@@ -40,6 +40,11 @@ for (const type of ['input', 'change']) document.addEventListener(type, ev => {
 });
 document.addEventListener('focusin', ev => { if (ev.target.matches('input[data-select]')) ev.target.select(); });
 
+/* The screen stays on while they train or cook. */
+let awake = null;
+export async function keepAwake() { if (awake || !navigator.wakeLock || document.hidden) return; try { awake = await navigator.wakeLock.request('screen'); awake.addEventListener('release', () => { awake = null; }); } catch { awake = null; } }
+export const letSleep = () => { awake?.release(); awake = null; };
+
 /* Bottom sheet: phone-app style panel for details and forms. */
 export function sheet(title, body, { wide = false } = {}) {
   const d = $('#sheet');
@@ -72,29 +77,38 @@ export function chain(done, total, label) {
     ${Array.from({ length: n }, (_, i) => i).filter(i => i >= done).map(link)}${Array.from({ length: Math.min(done, n) }, (_, i) => link(i))}</svg>`;
 }
 export const bar = (value, target, label) => html`<div class="bar" role="img" aria-label="${label}"><span style="width:${target ? clamp(value / target * 100, 0, 100) : 0}%"></span></div>`;
+/** A circle that fills up. parts: [[class, share of the whole circle]], drawn one after the other. */
+export function ring(parts, inner, label, cls = '') {
+  const C = 2 * Math.PI * 43, gap = parts.filter(p => p[1] > 0.02).length > 1 ? 2 : 0; let from = 0;
+  const arcs = parts.map(([k, share]) => { const len = Math.max(0, Math.min(share, 1 - from) * C - gap), at = from; from += share; return len < 0.5 ? '' : html`<circle class="${k}" cx="50" cy="50" r="43" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(${(at * 360 - 90).toFixed(1)} 50 50)"/>`; });
+  return html`<div class="ring ${cls}" role="img" aria-label="${label}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/>${arcs}</svg><div aria-hidden="true">${inner}</div></div>`;
+}
 export const tick = done => html`<span class="tick ${done ? 'on' : ''}">${icon('check')}</span>`;
 export const seg = (items, current, action) => html`<div class="seg" role="tablist">${items.map(([k, label]) => html`<button role="tab" id="seg-${k}" aria-selected="${String(k === current)}" data-do="${action}" data-k="${k}">${label}</button>`)}</div>`;
 export const empty = (title, text) => html`<div class="empty"><b>${title}</b><p>${text}</p></div>`;
 
-/** One line over time. points: [{date, v}]; dots: raw readings shown faintly behind a trend. */
-export function lineChart(points, { fmt = v => v, label = '', dots = null, wide = false } = {}) {
+/** One line over time. points: [{date, v}]; dots: raw readings shown faintly behind a trend; ahead: { date, v, lo, hi, text }, where it's heading. */
+export function lineChart(points, { fmt = v => v, label = '', dots = null, wide = false, ahead = null } = {}) {
   if (points.length < 2) return html`<p class="muted small">The chart starts once there are two entries.</p>`;
   const W = wide ? 700 : 340, H = wide ? 230 : 170, L = 38, R = 12, T = 14, B = 24;
-  const all = [...points, ...(dots || [])].map(p => p.v);
+  const all = [...[...points, ...(dots || [])].map(p => p.v), ...(ahead ? [ahead.lo, ahead.hi] : [])];
   let lo = Math.min(...all), hi = Math.max(...all);
   const step = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000].find(s => (hi - lo) / s <= (wide ? 4 : 3)) || 500;
   lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; if (lo === hi) hi = lo + step;
-  const d0 = points[0].date, span = Math.max(1, diffDays(d0, points.at(-1).date));
+  const d0 = points[0].date, end = ahead ? ahead.date : points.at(-1).date, span = Math.max(1, diffDays(d0, end));
   const x = d => L + diffDays(d0, d) / span * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
   const ticks = []; for (let v = lo; v <= hi + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
   const last = points.at(-1);
-  const data = JSON.stringify(points.map(p => ({ x: +x(p.date).toFixed(1), y: +y(p.v).toFixed(1), t: `${fmt(p.v)} · ${nice(p.date)}` })));
-  return html`<div class="chart" data-chart="${data}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}: ${fmt(points[0].v)} on ${nice(d0)}, ${fmt(last.v)} on ${nice(last.date)}">
+  const spots = points.map(p => ({ x: +x(p.date).toFixed(1), y: +y(p.v).toFixed(1), t: `${fmt(p.v)} · ${nice(p.date)}` })), now = x(last.date), far = W - R, mid = v => y(v).toFixed(1);
+  if (ahead) spots.push({ x: far, y: +mid(ahead.v), t: `${ahead.text} · ${nice(ahead.date)}` });
+  const data = JSON.stringify(spots);
+  return html`<div class="chart" data-chart="${data}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}: ${fmt(points[0].v)} on ${nice(d0)}, ${fmt(last.v)} on ${nice(last.date)}${ahead ? `, heading for ${ahead.text} on ${nice(ahead.date)}` : ''}">
     ${ticks.map(v => html`<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end">${fmt(v, true)}</text>`)}
-    <text x="${L}" y="${H - 6}">${nice(d0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${nice(last.date)}</text>
+    ${now - L > 60 || !ahead ? html`<text x="${L}" y="${H - 6}">${nice(d0)}</text>` : ''}<text x="${far}" y="${H - 6}" text-anchor="end">${nice(end)}</text>
+    ${ahead ? html`<line class="now" x1="${now}" x2="${now}" y1="${T}" y2="${H - B}"/>${far - now > 88 ? html`<text x="${now}" y="${H - 6}" text-anchor="middle">Now</text>` : ''}<polygon class="ahead" points="${now.toFixed(1)},${mid(last.v)} ${far},${mid(ahead.hi)} ${far},${mid(ahead.lo)}"/><line class="ahead-line" x1="${now}" y1="${y(last.v)}" x2="${far}" y2="${y(ahead.v)}"/>` : ''}
     ${(dots || []).map(p => html`<circle class="dot" cx="${x(p.date)}" cy="${y(p.v)}" r="2.5"/>`)}
     <polyline class="line" points="${points.map(p => `${x(p.date).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}"/>
-    <circle class="end" cx="${x(last.date)}" cy="${y(last.v)}" r="4.5"/>
+    <circle class="end" cx="${x(last.date)}" cy="${y(last.v)}" r="4.5"/>${ahead ? html`<circle class="ahead-end" cx="${far}" cy="${y(ahead.v)}" r="4"/>` : ''}
     <g class="hover" hidden><line y1="${T}" y2="${H - B}"/><circle r="4.5"/></g></svg><div class="tip" hidden></div></div>`;
 }
 function chartMove(ev) {
@@ -114,12 +128,12 @@ function chartMove(ev) {
 document.addEventListener('pointermove', chartMove);
 document.addEventListener('pointerdown', chartMove);
 
-export function spark(points) {
+export function spark(points, W = 76, H = 26) {
   if (points.length < 2) return '';
-  const v = points.map(p => p.v), lo = Math.min(...v), hi = Math.max(...v), W = 76, H = 26;
+  const v = points.map(p => p.v), lo = Math.min(...v), hi = Math.max(...v);
   const pts = v.map((n, i) => `${(3 + i / (v.length - 1) * (W - 8)).toFixed(1)},${(H - 4 - (hi === lo ? 0.5 : (n - lo) / (hi - lo)) * (H - 8)).toFixed(1)}`);
   const [cx, cy] = pts.at(-1).split(',');
-  return html`<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts.join(' ')}"/><circle cx="${cx}" cy="${cy}" r="3"/></svg>`;
+  return html`<svg class="spark ${W > 76 ? 'spark--wide' : ''}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts.join(' ')}"/><circle cx="${cx}" cy="${cy}" r="3"/></svg>`;
 }
 /** Seven-day average, so one heavy dinner doesn't look like a trend. */
 export function trend(points) {
