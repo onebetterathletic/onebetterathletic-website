@@ -42,7 +42,9 @@ export const LB = 2.20462;
 export const showKg = (kg, units) => kg == null ? '' : units === 'lb' ? String(Math.round(kg * LB * 2) / 2) : String(Math.round(kg * 100) / 100);
 export const readKg = (v, units) => { const n = num(v); return n == null ? null : units === 'lb' ? Math.round(n / LB * 1000) / 1000 : n; };
 
-export const money = (n, cur) => ({ AUD: 'A$', USD: 'US$', EUR: '€' }[cur] || '') + (Number.isInteger(n) ? n : n.toFixed(2));
+/** Every currency a plan is sold in. Each plan in core.js needs a price for each of these. */
+export const CURRENCY = { AUD: 'A$', USD: 'US$', EUR: '€', GBP: '£' };
+export const money = (n, cur) => (CURRENCY[cur] || '') + (Number.isInteger(n) ? n : n.toFixed(2));
 
 const P = {
   today: '<path d="M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z"/>',

@@ -9,7 +9,7 @@ import { weekTable } from './library.js';
 import { blocks, clampWeek, completion, currentProgram, doneLogs, exerciseHistory, exercisesOf, lastWeek, logDate, newBests, norm, pastPrograms, phaseFor, programGrid, setAmount, setsDone, strengthGain, trainDays, upNext, volume, weekNumber, weeksText } from './training.js';
 import { FEEL } from './workout.js';
 import { chain, closeSheet, empty, lineChart, on, render, seg, sheet, spark, toast, trend } from './ui.js';
-import { addDays, ago, dayName, diffDays, firstName, html, icon, monday, money, nice, num, sum, today, weekOf } from './util.js';
+import { addDays, ago, CURRENCY, dayName, diffDays, firstName, html, icon, monday, money, nice, num, sum, today, weekOf } from './util.js';
 import { avatar, checkinCard, doc, docs, facts, find, flags, kg, loadHistory, pct, planOf, replyBox, signed, statusPill, thousands } from './roster.js';
 import { watchButton } from './video.js';
 import { weightPanel, weights } from './weight.js';
@@ -198,7 +198,7 @@ function membership(c) {
   const opt = (v, l, cur) => html`<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`;
   return html`<div class="cols"><form class="card pad stack" data-submit="saveMembership" data-id="${id}"><h3>Membership</h3>
       <label>Plan<select name="plan">${Object.entries(PLANS).map(([k, v]) => opt(k, v.name, m.plan))}</select><small>Decides what opens in their app. Change what each plan gets in <a href="#/settings">Settings</a>.</small></label>
-      <div class="two"><label>Currency<select name="currency">${['AUD', 'USD', 'EUR'].map(x => opt(x, x, m.currency))}</select></label><label>Started<input type="date" name="start" value="${m.start}" required></label></div>
+      <div class="two"><label>Currency<select name="currency">${Object.keys(CURRENCY).map(x => opt(x, x, m.currency))}</select></label><label>Started<input type="date" name="start" value="${m.start}" required></label></div>
       ${m.stripe ? html`<div class="notice">${icon('check')}<span><b>Payment status comes from Stripe</b>${f.label}${m.next ? `, next payment ${nice(m.next)}` : ''}. It updates by itself.</span></div><input type="hidden" name="status" value="${m.status}"><input type="hidden" name="ends" value="${m.ends || ''}">`
       : html`<div class="two"><label>Payment<select name="status">${[['active', 'Paid up'], ['due', 'Not paid'], ['paused', 'Paused'], ['ending', 'Ending'], ['ended', 'Ended']].map(([k, l]) => opt(k, l, m.status))}</select></label><label>Ends (if ending)<input type="date" name="ends" value="${m.ends || ''}"></label></div><p class="muted small">Set by hand until Stripe is linked, or if they pay you another way.</p>`}
       <label>App access<select name="access">${opt('', 'Automatic: locks if a payment is missed', m.access || '')}${opt('open', 'Keep open, whatever happens with payment', m.access)}${opt('locked', 'Locked', m.access)}</select></label>

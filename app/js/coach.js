@@ -14,7 +14,7 @@ import { active, avatar, checkinCard, doc, docs, facts, find, flags, notesWaitin
 import { STARTER_DIETS, STARTER_PROGRAMS } from './sample.js';
 import { allDays, blocks, clampWeek, coreLast, currentProgram, groupKind, groups, isCore, lastWeek, logDate, ownWords, phaseFor, plainName, spotWords, stepOf, weekNumber, weeksText } from './training.js';
 import { chain, closeSheet, confirmSheet, empty, go, on, render, route, seg, sheet, toast } from './ui.js';
-import { $, addDays, ago, clone, diffDays, firstName, html, icon, monday, nice, num, sum, today, uid } from './util.js';
+import { $, addDays, ago, clone, CURRENCY, diffDays, firstName, html, icon, monday, nice, num, sum, today, uid } from './util.js';
 import { videos } from './videos.js';
 
 export function coachTabs() {
@@ -244,7 +244,7 @@ function chooseDays(c, P, then) {
 let dropping = null;
 async function busy(el, fn) { el.disabled = true; try { await fn(); } finally { el.disabled = false; } }
 on({
-  newClient() { sheet('Add a client', html`<form data-submit="addClient" class="stack"><label>Name<input name="name" required maxlength="80" autocomplete="off"></label><label>Email<input name="email" type="email" required autocomplete="off" autocapitalize="none"></label><label>Plan<select name="plan">${Object.entries(PLANS).map(([k, v]) => html`<option value="${k}" ${k === 'performance' ? 'selected' : ''}>${v.name}</option>`)}</select></label><div class="two"><label>Currency<select name="currency"><option>AUD</option><option>USD</option><option>EUR</option></select></label><label>Starts<input type="date" name="start" value="${today()}" required></label></div><label>Founding discount<select name="founding"><option value="0">None</option><option value="20">20% off (FOUNDING20)</option><option value="40">40% off for 3 months (FOUNDING40)</option></select></label><button class="btn">Add and get their link</button></form>`); },
+  newClient() { sheet('Add a client', html`<form data-submit="addClient" class="stack"><label>Name<input name="name" required maxlength="80" autocomplete="off"></label><label>Email<input name="email" type="email" required autocomplete="off" autocapitalize="none"></label><label>Plan<select name="plan">${Object.entries(PLANS).map(([k, v]) => html`<option value="${k}" ${k === 'performance' ? 'selected' : ''}>${v.name}</option>`)}</select></label><div class="two"><label>Currency<select name="currency">${Object.keys(CURRENCY).map(x => html`<option>${x}</option>`)}</select></label><label>Starts<input type="date" name="start" value="${today()}" required></label></div><label>Founding discount<select name="founding"><option value="0">None</option><option value="20">20% off (FOUNDING20)</option><option value="40">40% off for 3 months (FOUNDING40)</option></select></label><button class="btn">Add and get their link</button></form>`); },
   async addClient(f) {
     const e = f.elements, r = await call('POST', '/clients', { name: e.name.value.trim(), email: e.email.value.trim() });
     const m = { plan: e.plan.value, currency: e.currency.value, founding: +e.founding.value, status: 'active', start: e.start.value };
